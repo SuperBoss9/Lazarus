@@ -1,0 +1,11 @@
+// Shared palette. AppWindow keeps `dark` in sync with the selected theme.
+export global AppTheme {
+    in-out property <bool> dark: true;
+    out property <color> canvas: root.dark ? #111827 : #f1f5f9;
+    out property <color> surface: root.dark ? #182234 : #ffffff;
+    out property <color> ink: root.dark ? #e8eef8 : #14243c;
+    out property <color> muted: root.dark ? #a9b7cb : #4b607a;
+    out property <color> accent: root.dark ? #7dd3fc : #245db2;
+    out property <color> outline: root.dark ? #304159 : #d4deeb;
+    out property <color> error: root.dark ? #fda4af : #9f1239;
+}

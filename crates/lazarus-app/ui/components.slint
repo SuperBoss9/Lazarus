@@ -1,0 +1,266 @@
+import { ComboBox, LineEdit, TextEdit, Palette } from "std-widgets.slint";
+import { AppTheme } from "theme.slint";
+
+// One rhythm for every editor, including nested profile and wake forms.
+export component EditorField inherits LineEdit { height: 34px; horizontal-stretch: 1; }
+export component EditorChoice inherits ComboBox { height: 34px; horizontal-stretch: 1; }
+export component EditorText inherits TextEdit { min-height: 72px; preferred-height: 72px; }
+export component SectionTitle inherits Text { font-size: 14px; font-weight: 600; wrap: word-wrap; }
+
+// Original project assets, shared by About, navigation, window and PE icon.
+export component LazarusMark inherits Image {
+    source: @image-url("../assets/lazarus.svg");
+    width: 48px; height: 48px;
+    image-fit: contain;
+}
+
+// Lightweight shared control: no idle frame, explicit focus and keyboard semantics.
+export component IconButton inherits Rectangle {
+    in property <bool> enabled: true;
+    in property <image> glyph;
+    in property <brush> tint: Palette.foreground;
+    in property <string> text;
+    width: 32px; height: 32px;
+    horizontal-stretch: 0; vertical-stretch: 0;
+    border-radius: 6px;
+    background: !root.enabled ? transparent : touch.pressed || keys.pressed ? Palette.alternate-background : touch.has-hover ? Palette.control-background : transparent;
+    border-width: keys.has-focus && root.enabled ? 2px : 0px;
+    border-color: Palette.accent-background;
+    forward-focus: keys;
+    accessible-role: AccessibleRole.button;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    callback clicked();
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { keys.focus(); root.clicked(); }
+    }
+    keys := FocusScope {
+        width: 0px;
+        in-out property <bool> pressed;
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == Key.Space {
+                self.pressed = true;
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+        key-released(event) => {
+            if event.text == Key.Return || event.text == Key.Space { self.pressed = false; return accept; }
+            reject
+        }
+    }
+    Image {
+        visible: root.text == "";
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 18px; height: 18px;
+        opacity: root.enabled ? 1 : 0.35;
+        source: root.glyph;
+        image-fit: contain;
+        colorize: root.tint;
+        accessible-role: none;
+    }
+    Text {
+        text: root.text; color: root.tint;
+        width: parent.width;
+        height: parent.height;
+        horizontal-alignment: center; vertical-alignment: center;
+        font-size: 12px; font-weight: 600;
+        opacity: root.enabled ? 1 : 0.35;
+        accessible-role: none;
+    }
+}
+
+// Text button sized by its caption. `tab` removes the idle frame for section switches.
+export component ActionButton inherits Rectangle {
+    in property <string> text;
+    in property <string> accessible-name;
+    in property <bool> enabled: true;
+    in property <bool> primary: false;
+    in property <bool> tab: false;
+    in property <bool> selected: false;
+    private property <bool> focus-ring;
+    callback clicked();
+    height: 34px;
+    horizontal-stretch: 0; vertical-stretch: 0;
+    border-radius: 8px;
+    opacity: root.enabled ? 1 : 0.45;
+    border-width: root.focus-ring ? 2px : root.primary || root.tab ? 0px : 1px;
+    border-color: root.focus-ring ? (root.primary ? AppTheme.ink : AppTheme.accent) : AppTheme.outline;
+    background: root.primary ? (touch.pressed ? AppTheme.accent.darker(15%) : touch.has-hover ? AppTheme.accent.brighter(12%) : AppTheme.accent)
+        : root.selected || touch.pressed ? (AppTheme.dark ? #243a54 : #dbeafe)
+        : touch.has-hover ? (AppTheme.dark ? #22304a : #e8f0fa)
+        : root.tab ? transparent : AppTheme.surface;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.accessible-name != "" ? root.accessible-name : root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    forward-focus: keys;
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { keys.focus(); root.clicked(); }
+    }
+    keys := FocusScope {
+        width: 0px;
+        enabled: root.enabled;
+        focus-gained(reason) => { root.focus-ring = reason == FocusReason.tab-navigation; }
+        focus-lost(reason) => { root.focus-ring = false; }
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == Key.Space { root.clicked(); return accept; }
+            reject
+        }
+    }
+    HorizontalLayout {
+        padding-left: root.tab ? 8px : 16px; padding-right: self.padding-left;
+        Text {
+            text: root.text;
+            color: root.primary ? (AppTheme.dark ? #0f1b2d : #ffffff) : root.selected ? AppTheme.accent : AppTheme.ink;
+            font-weight: root.primary || root.selected ? 600 : 400;
+            horizontal-alignment: center; vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+}
+
+
+export component ProfileLaunchButton inherits Rectangle {
+    in property <string> label;
+    in property <string> caption;
+    in property <image> glyph;
+    in property <bool> primary: false;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 32px;
+    min-width: 108px;
+    horizontal-stretch: 0;
+    border-radius: 6px;
+    border-width: 1px;
+    opacity: root.enabled ? 1 : 0.55;
+    border-color: root.primary ? AppTheme.accent : AppTheme.outline;
+    background: touch.pressed ? (AppTheme.dark ? #243a54 : #dbeafe) : root.primary ? (AppTheme.dark ? #1e3a5f : #e8f3ff) : AppTheme.surface;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    forward-focus: keys;
+    touch := TouchArea { enabled: root.enabled; clicked => { keys.focus(); root.clicked(); } }
+    keys := FocusScope {
+        width: 0px;
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == Key.Space { root.clicked(); return accept; }
+            reject
+        }
+    }
+    HorizontalLayout {
+        padding-left: 8px; padding-right: 10px; spacing: 6px;
+        // A fixed-height Image would stick to the top of the layout cell.
+        Rectangle {
+            width: 16px;
+            Image {
+                y: (parent.height - self.height) / 2;
+                width: 16px; height: 16px;
+                source: root.glyph;
+                image-fit: contain;
+                colorize: root.primary ? AppTheme.accent : AppTheme.ink;
+                accessible-role: none;
+            }
+        }
+        Text {
+            text: root.caption;
+            overflow: elide;
+            horizontal-stretch: 1;
+            color: root.primary ? AppTheme.accent : AppTheme.ink;
+            font-weight: root.primary ? 600 : 400;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    Tooltip { text: @markdown("\{root.label}"); }
+}
+
+export component NavRow inherits Rectangle {
+    in property <string> label;
+    in property <string> accessible-name;
+    in property <bool> selected: false;
+    callback clicked();
+    height: 32px;
+    border-radius: 6px;
+    background: root.selected ? (AppTheme.dark ? #243a54 : #e1effe) : touch.pressed ? Palette.alternate-background : touch.has-hover ? Palette.control-background : transparent;
+    border-width: keys.has-focus ? 2px : 0px;
+    border-color: Palette.accent-background;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.accessible-name != "" ? root.accessible-name : root.label;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: keys;
+    touch := TouchArea { clicked => { keys.focus(); root.clicked(); } }
+    keys := FocusScope {
+        width: 0px;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == Key.Space { root.clicked(); return accept; }
+            reject
+        }
+    }
+    Text {
+        x: 10px; width: parent.width - 20px; height: 100%;
+        text: root.label; color: root.selected ? AppTheme.accent : AppTheme.ink;
+        font-weight: root.selected ? 600 : 400;
+        vertical-alignment: center; overflow: elide;
+        accessible-role: none;
+    }
+}
+
+export component MenuAction inherits Rectangle {
+    in property <string> text;
+    in property <string> accessible-name;
+    in property <bool> danger: false;
+    callback activated();
+    height: 32px;
+    border-radius: 4px;
+    background: touch.pressed || keys.has-focus ? Palette.alternate-background : touch.has-hover ? Palette.control-background : transparent;
+    border-width: keys.has-focus ? 2px : 0px;
+    border-color: Palette.accent-background;
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.accessible-name != "" ? root.accessible-name : root.text;
+    accessible-action-default => { root.activated(); }
+    forward-focus: keys;
+    touch := TouchArea { clicked => { keys.focus(); root.activated(); } }
+    keys := FocusScope {
+        width: 0px;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == Key.Space { root.activated(); return accept; }
+            reject
+        }
+    }
+    Text {
+        x: 12px; width: parent.width - 24px; height: 100%;
+        text: root.text;
+        color: root.danger ? AppTheme.error : AppTheme.ink;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+export component PresenceIndicator inherits Rectangle {
+    in property <int> status;
+    in property <string> label;
+    width: 10px;
+    min-height: 10px;
+    background: transparent;
+    Rectangle {
+    y: (parent.height - self.height) / 2;
+    width: 10px; height: 10px; border-radius: 5px;
+    background: root.status == 1 ? (AppTheme.dark ? #34d399 : #087e52)
+        : root.status == 2 ? (AppTheme.dark ? #fb7185 : #c62b42)
+        : root.status == 3 ? (AppTheme.dark ? #fbbf24 : #bd8900)
+        : root.status == 4 ? (AppTheme.dark ? #7dd3fc : #007da8)
+        : (AppTheme.dark ? #94a3b8 : #65758b);
+    }
+    accessible-role: text;
+    accessible-label: label;
+    Tooltip { text: @markdown("\{root.label}"); }
+}

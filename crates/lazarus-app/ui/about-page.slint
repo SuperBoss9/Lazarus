@@ -1,0 +1,54 @@
+import { AboutSlint, Button, ScrollView } from "std-widgets.slint";
+import { AppTheme } from "theme.slint";
+import { LazarusMark } from "components.slint";
+
+export component AboutPage inherits ScrollView {
+    in property <string> app-version;
+    in property <string> repository-url;
+    in property <string> link-error;
+    callback open-repository();
+    callback show-computers();
+
+    VerticalLayout {
+        padding: 24px;
+        padding-right: 42px;
+        spacing: 12px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 14px;
+            alignment: start;
+            LazarusMark { width: 64px; height: 64px; }
+        Text {
+            text: "Lazarus " + root.app-version;
+            color: AppTheme.ink;
+            font-size: 24px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+        }
+        Text { text: @tr("Author: Vladislav Kravchenko\nCopyright © 2026 Vladislav Kravchenko"); color: AppTheme.ink; wrap: word-wrap; }
+        Text {
+            text: @tr("Native portable remote connection and Wake-on-LAN manager. Configuration is stored locally. Unconfirmed client modes stay unavailable.");
+            color: AppTheme.muted;
+            wrap: word-wrap;
+        }
+        Text {
+            text: @tr("Rust · Slint 1.19.1 · Winit · Software Renderer\nSlint: Royalty-free 2.0 · Winit: Apache-2.0\nuuid, url, ipnet, aes-gcm, argon2, zeroize: MIT / Apache-2.0\nTexts and information: THIRD_PARTY_NOTICES.md, docs/licenses.\nLazarus is licensed under the MIT License. Third-party components keep their own licenses.");
+            color: AppTheme.muted;
+            wrap: word-wrap;
+        }
+        Button {
+            text: root.repository-url != "" ? root.repository-url : @tr("GitHub: origin is missing or unsupported");
+            enabled: root.repository-url != "";
+            accessible-label: @tr("Open GitHub repository in browser");
+            Tooltip { text: @markdown("\{@tr("Open HTTPS link in the default browser")}"); }
+            clicked => { root.open-repository(); }
+        }
+        if root.link-error != "": Text { text: root.link-error; color: AppTheme.muted; wrap: word-wrap; }
+        AboutSlint { height: 108px; }
+        Button {
+            text: @tr("Back to computers");
+            clicked => { root.show-computers(); }
+        }
+    }
+}

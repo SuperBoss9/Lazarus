@@ -1,0 +1,126 @@
+import { AppTheme } from "theme.slint";
+import { ActionButton, EditorField } from "components.slint";
+
+component PasswordField inherits VerticalLayout {
+    in property <string> label;
+    in property <bool> autofocus;
+    in-out property <string> value;
+    callback accepted();
+    spacing: 6px;
+    Text { text: root.label; color: AppTheme.ink; font-size: 13px; }
+    field := EditorField {
+        text <=> root.value;
+        input-type: InputType.password;
+        accessible-label: root.label;
+        accepted => { root.accepted(); }
+        init => { if root.autofocus { self.focus(); } }
+    }
+}
+
+// crypto-dialog: 0 closed, 1 unlock, 2 create, 3 change, 4 switch to open mode.
+export component CryptoDialog inherits Rectangle {
+    in-out property <int> crypto-dialog;
+    in-out property <string> master-password;
+    in-out property <string> master-password-confirm;
+    in-out property <string> master-password-current;
+    in property <string> editor-error;
+    in property <bool> busy;
+    in property <string> busy-text;
+    callback unlock-configuration();
+    callback enable-encryption();
+    callback change-master-password();
+    callback disable-encryption();
+    private property <bool> ready: !root.busy
+        && (root.crypto-dialog == 4
+            || (root.master-password != ""
+                && (root.crypto-dialog == 1 || root.master-password-confirm != "")
+                && (root.crypto-dialog != 3 || root.master-password-current != "")));
+    function cancel() {
+        root.master-password = "";
+        root.master-password-confirm = "";
+        root.master-password-current = "";
+        root.crypto-dialog = 0;
+    }
+    function submit() {
+        if !root.ready { return; }
+        if root.crypto-dialog == 1 { root.unlock-configuration(); }
+        else if root.crypto-dialog == 2 { root.enable-encryption(); }
+        else if root.crypto-dialog == 3 { root.change-master-password(); }
+        else if root.crypto-dialog == 4 { root.disable-encryption(); }
+    }
+    background: #000000a0;
+    TouchArea { }
+    FocusScope {
+        focus-on-tab-navigation: false;
+        key-pressed(event) => {
+            if event.text == Key.Escape && root.crypto-dialog != 1 {
+                root.cancel();
+                return accept;
+            }
+            reject
+        }
+        init => { if root.crypto-dialog == 4 { self.focus(); } }
+        Rectangle {
+            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+            width: min(420px, root.width - 40px);
+            // The card follows its content, so fields and buttons are never stretched.
+            height: min(content.preferred-height, root.height - 32px);
+            background: AppTheme.surface; border-radius: 14px;
+            border-width: 1px; border-color: AppTheme.outline;
+            content := VerticalLayout {
+                padding: 24px; spacing: 16px;
+                HorizontalLayout {
+                    spacing: 14px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 44px; height: 44px; border-radius: 12px;
+                            background: AppTheme.dark ? #243a54 : #e1effe;
+                            Image {
+                                width: 24px; height: 24px;
+                                source: @image-url("../assets/lock.svg");
+                                colorize: AppTheme.accent;
+                                accessible-role: none;
+                            }
+                        }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.crypto-dialog == 1 ? @tr("Unlock configuration") : root.crypto-dialog == 2 ? @tr("Create master password") : root.crypto-dialog == 3 ? @tr("Change master password") : @tr("Switch to open configuration");
+                        color: AppTheme.ink; font-size: 20px; font-weight: 600;
+                        wrap: word-wrap; vertical-alignment: center;
+                    }
+                }
+                if root.crypto-dialog == 3: PasswordField {
+                    label: @tr("Current master password"); value <=> root.master-password-current;
+                    autofocus: true;
+                    accepted => { root.submit(); }
+                }
+                if root.crypto-dialog != 4: PasswordField {
+                    label: root.crypto-dialog == 3 ? @tr("New master password") : @tr("Master password");
+                    value <=> root.master-password;
+                    autofocus: root.crypto-dialog != 3;
+                    accepted => { root.submit(); }
+                }
+                if root.crypto-dialog == 2 || root.crypto-dialog == 3: PasswordField {
+                    label: @tr("Confirm master password"); value <=> root.master-password-confirm;
+                    accepted => { root.submit(); }
+                }
+                if root.crypto-dialog == 4: Text { text: @tr("Open mode stores networks and computers without a master password. Saved passwords are removed from the open files."); color: AppTheme.ink; wrap: word-wrap; }
+                if root.busy-text != "": Text { text: root.busy-text; color: AppTheme.muted; wrap: word-wrap; }
+                if root.editor-error != "": Text { text: root.editor-error; color: AppTheme.error; wrap: word-wrap; }
+                if root.crypto-dialog != 4: Text { text: @tr("A forgotten master password cannot be recovered."); color: AppTheme.muted; font-size: 12px; wrap: word-wrap; }
+                HorizontalLayout {
+                    spacing: 8px; alignment: end;
+                    if root.crypto-dialog != 1: ActionButton { text: @tr("Cancel"); clicked => { root.cancel(); } }
+                    ActionButton {
+                        primary: true;
+                        enabled: root.ready;
+                        text: root.crypto-dialog == 1 ? @tr("Unlock") : root.crypto-dialog == 4 ? @tr("Switch to open") : @tr("Continue");
+                        clicked => { root.submit(); }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,69 @@
+import { AppTheme } from "theme.slint";
+import { MenuAction } from "components.slint";
+
+export component OverflowMenuPanel inherits Rectangle {
+    in property <int> kind;
+    in property <string> computer-name;
+    callback edit();
+    callback duplicate();
+    callback delete();
+    callback check();
+    callback wake();
+    callback connect-direct();
+    width: 220px;
+    background: AppTheme.surface;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: AppTheme.outline;
+    drop-shadow-blur: 12px;
+    drop-shadow-color: #00000066;
+    VerticalLayout {
+        padding: 6px;
+        spacing: 2px;
+        if root.kind == 2: MenuAction {
+            text: @tr("Edit network");
+            activated => { root.edit(); }
+        }
+        if root.kind == 2: MenuAction {
+            text: @tr("Duplicate network");
+            activated => { root.duplicate(); }
+        }
+        if root.kind == 1: MenuAction {
+            text: @tr("Edit");
+            accessible-name: @tr("Edit computer: ") + root.computer-name;
+            activated => { root.edit(); }
+        }
+        if root.kind == 1: MenuAction {
+            text: @tr("Duplicate");
+            accessible-name: @tr("Duplicate computer: ") + root.computer-name;
+            activated => { root.duplicate(); }
+        }
+        if root.kind == 1: MenuAction {
+            text: @tr("Check");
+            accessible-name: @tr("Check: ") + root.computer-name;
+            activated => { root.check(); }
+        }
+        if root.kind == 1: MenuAction {
+            text: @tr("Wake");
+            accessible-name: @tr("Wake: ") + root.computer-name;
+            activated => { root.wake(); }
+        }
+        if root.kind == 1: MenuAction {
+            text: @tr("Connect directly");
+            accessible-name: @tr("Connect directly: ") + root.computer-name;
+            activated => { root.connect-direct(); }
+        }
+        Rectangle { height: 1px; background: AppTheme.outline; }
+        if root.kind == 2: MenuAction {
+            text: @tr("Delete network");
+            danger: true;
+            activated => { root.delete(); }
+        }
+        if root.kind == 1: MenuAction {
+            text: @tr("Delete");
+            accessible-name: @tr("Delete computer: ") + root.computer-name;
+            danger: true;
+            activated => { root.delete(); }
+        }
+    }
+}

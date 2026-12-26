@@ -1,0 +1,286 @@
+import { ComboBox, LineEdit, ScrollView, Button } from "std-widgets.slint";
+import { AppTheme } from "theme.slint";
+import { ComputerItem } from "types.slint";
+import { ActionButton, IconButton, PresenceIndicator, ProfileLaunchButton } from "components.slint";
+
+component ComputerActions inherits HorizontalLayout {
+    in property <ComputerItem> computer;
+    callback favorite();
+    callback details();
+    callback more(length, length);
+    width: 104px;
+    spacing: 4px;
+    IconButton {
+        glyph: root.computer.favorite ? @image-url("../assets/star-filled.svg") : @image-url("../assets/star.svg");
+        tint: root.computer.favorite ? #eab308 : AppTheme.muted;
+        accessible-label: (root.computer.favorite ? @tr("Remove favorite: ") : @tr("Add favorite: ")) + root.computer.name;
+        Tooltip { text: @markdown("\{(root.computer.favorite ? @tr("Remove favorite: ") : @tr("Add favorite: ")) + root.computer.name}"); }
+        clicked => { root.favorite(); }
+    }
+    IconButton {
+        glyph: @image-url("../assets/info.svg"); tint: AppTheme.ink;
+        accessible-label: @tr("Details: ") + root.computer.name;
+        Tooltip { text: @markdown("\{@tr("Details: ") + root.computer.name}"); }
+        clicked => { root.details(); }
+    }
+    more-button := IconButton {
+        glyph: @image-url("../assets/more.svg"); tint: AppTheme.ink;
+        accessible-label: @tr("More actions: ") + root.computer.name;
+        Tooltip { text: @markdown("\{@tr("More actions: ") + root.computer.name}"); }
+        clicked => { root.more(more-button.absolute-position.x, more-button.absolute-position.y + more-button.height); }
+    }
+}
+
+component ProfileButtons inherits FlexboxLayout {
+    in property <ComputerItem> computer;
+    in property <bool> connecting;
+    callback connect-profile(string, string);
+    spacing: 6px;
+    for profile in root.computer.profiles: ProfileLaunchButton {
+        caption: root.connecting && profile.is-default ? @tr("Connecting") : profile.protocol + " — " + profile.name;
+        label: @tr("Connect profile: ") + profile.name + " · " + root.computer.name;
+        primary: profile.is-default;
+        enabled: !root.connecting;
+        glyph: profile.protocol == "RDP" ? @image-url("../assets/rdp.svg") : profile.protocol == "SSH" ? @image-url("../assets/ssh.svg") : @image-url("../assets/web.svg");
+        clicked => { root.connect-profile(root.computer.key, profile.key); }
+    }
+}
+
+export component ComputerList inherits Rectangle {
+    in property <[ComputerItem]> computers;
+    in property <int> result-count;
+    in property <string> empty-message;
+    in property <bool> empty-add-actions;
+    in property <bool> table-view;
+    in property <bool> connecting;
+    in property <string> connecting-key;
+    in-out property <bool> details-open;
+    callback select-computer(string);
+    callback connect-default(string);
+    callback connect-profile(string, string);
+    callback computer-action(int, string);
+    callback open-computer-menu(string, string, length, length);
+    callback add-network();
+    callback add-computer();
+    background: AppTheme.surface;
+    border-radius: 12px;
+
+    if root.result-count == 0: VerticalLayout {
+        padding: 24px;
+        spacing: 12px;
+        alignment: center;
+        Text {
+            text: root.empty-message; color: AppTheme.muted;
+            horizontal-alignment: center; wrap: word-wrap;
+        }
+        if root.empty-add-actions: HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            Button { text: @tr("Add network"); clicked => { root.add-network(); } }
+            Button { text: @tr("Add computer"); clicked => { root.add-computer(); } }
+        }
+    }
+    if root.result-count > 0: ScrollView {
+        VerticalLayout {
+            padding: 12px;
+            padding-right: 30px;
+            spacing: root.table-view ? 2px : 10px;
+            if root.table-view: HorizontalLayout {
+                padding-left: 10px; padding-right: 10px; padding-top: 6px; padding-bottom: 6px;
+                spacing: 10px;
+                Text { text: @tr("Computer / OS"); color: AppTheme.muted; horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; }
+                Text { text: @tr("Network / Addresses"); color: AppTheme.muted; horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; }
+                Text { text: @tr("Profiles"); color: AppTheme.muted; horizontal-stretch: 1; preferred-width: 0px; min-width: 0px; }
+                Rectangle { width: 104px; }
+            }
+            for computer in root.computers: Rectangle {
+                background: computer.selected ? (AppTheme.dark ? #243a54 : #e1effe) : AppTheme.canvas;
+                border-radius: root.table-view ? 2px : 8px;
+                border-width: computer.selected ? 1px : 0px;
+                border-color: computer.selected ? AppTheme.accent : AppTheme.outline;
+                TouchArea {
+                    clicked => { root.select-computer(computer.key); }
+                    double-clicked => { root.connect-default(computer.key); }
+                }
+                VerticalLayout {
+                    padding: 10px; spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        identity := Rectangle {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            preferred-width: 0px;
+                            VerticalLayout {
+                                spacing: 4px;
+                                alignment: start;
+                                Text { text: computer.name; color: AppTheme.ink; font-size: 16px; font-weight: 600; wrap: word-wrap; }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    alignment: start;
+                                    PresenceIndicator {
+                                        status: computer.status;
+                                        label: computer.status-text + (computer.status == 0 ? @tr(" · Not checked") : "");
+                                    }
+                                    Text { text: computer.os; color: AppTheme.muted; font-size: 12px; wrap: word-wrap; vertical-alignment: center; }
+                                }
+                                if !root.table-view: Text { text: computer.addresses; color: AppTheme.muted; font-size: 13px; wrap: word-wrap; }
+                            }
+                        }
+                        if root.table-view: Rectangle {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            preferred-width: 0px;
+                            VerticalLayout {
+                                spacing: 4px; alignment: start;
+                                Text { text: computer.network; color: AppTheme.ink; wrap: word-wrap; }
+                                Text { text: computer.addresses; color: AppTheme.muted; font-size: 12px; wrap: word-wrap; }
+                            }
+                        }
+                        if root.table-view: VerticalLayout {
+                            horizontal-stretch: 1; spacing: 4px; alignment: start;
+                            preferred-width: 0px; min-width: 0px;
+                            ProfileButtons {
+                                computer: computer;
+                                connecting: root.connecting && computer.key == root.connecting-key;
+                                connect-profile(computer-key, profile-key) => { root.connect-profile(computer-key, profile-key); }
+                            }
+                            if computer.profiles.length == 0: Text { text: @tr("No profile"); color: AppTheme.muted; font-size: 12px; }
+                        }
+                        ComputerActions {
+                            computer: computer;
+                            favorite => { root.computer-action(10, computer.key); }
+                            details => {
+                                if (computer.selected && root.details-open) {
+                                    root.details-open = false;
+                                } else {
+                                    root.select-computer(computer.key);
+                                    root.details-open = true;
+                                }
+                            }
+                            more(x, y) => { root.open-computer-menu(computer.key, computer.name, x, y); }
+                        }
+                    }
+                    if !root.table-view && computer.profiles.length > 0: ProfileButtons {
+                        computer: computer;
+                        connecting: root.connecting && computer.key == root.connecting-key;
+                        connect-profile(computer-key, profile-key) => { root.connect-profile(computer-key, profile-key); }
+                    }
+                    if !root.table-view && computer.profiles.length == 0: Text { text: @tr("No profile"); color: AppTheme.muted; font-size: 12px; }
+                }
+            }
+            Rectangle { background: transparent; vertical-stretch: 1; }
+        }
+    }
+}
+
+export component WorkspaceHeader inherits VerticalLayout {
+    in-out property <string> search-text;
+    in property <string> section-title;
+    in property <string> network-description;
+    in property <int> result-count;
+    in property <int> sort-index;
+    in property <bool> table-view;
+    in property <bool> filters-active;
+    in property <string> error-text;
+    in property <bool> error-is-notice;
+    in property <bool> error-is-warning;
+    in property <string> operation-stage;
+    in property <string> operation-target;
+    in property <bool> operation-busy;
+    in property <bool> operation-connect;
+    in property <bool> wait-active;
+    in property <string> store-status;
+    callback search-changed(string);
+    callback sort-changed(int);
+    callback set-table(bool);
+    callback reset-filters();
+    callback cancel-wait();
+    callback show-session-log();
+    spacing: 8px;
+    HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text {
+                text: root.section-title;
+                color: AppTheme.ink;
+                font-size: 22px;
+                font-weight: 700;
+                wrap: word-wrap;
+            }
+            Text { text: @tr("Found: ") + root.result-count; color: AppTheme.muted; font-size: 12px; }
+            if root.network-description != "": Text {
+                text: root.network-description; color: AppTheme.muted; font-size: 12px; wrap: word-wrap;
+            }
+        }
+    }
+    LineEdit {
+        text <=> root.search-text;
+        placeholder-text: @tr("Search: name, network, IP, DNS, notes");
+        accessible-label: @tr("Search computers");
+        edited => { root.search-changed(self.text); }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        ComboBox {
+            model: [@tr("By name"), @tr("By network"), @tr("Favorites first")];
+            current-index: root.sort-index;
+            accessible-label: @tr("Sort computers");
+            min-width: 160px;
+            max-width: 200px;
+            selected(value) => { root.sort-changed(self.current-index); }
+        }
+        Button { text: @tr("Cards"); primary: !root.table-view; clicked => { root.set-table(false); } }
+        Button { text: @tr("Table"); primary: root.table-view; clicked => { root.set-table(true); } }
+        if root.filters-active: Button { text: @tr("Reset"); clicked => { root.reset-filters(); } }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    Rectangle {
+        height: 36px;
+        background: root.operation-busy ? (AppTheme.dark ? #1e3a5f : #e8f3ff) : transparent;
+        border-radius: 6px;
+        HorizontalLayout {
+            padding-left: root.operation-busy ? 10px : 0px;
+            padding-right: 4px;
+            spacing: 8px;
+            if root.operation-busy: Rectangle {
+                width: 10px;
+                Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: 10px; height: 10px; border-radius: 5px;
+                    background: AppTheme.accent;
+                }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.operation-busy ? (root.operation-connect ? (root.operation-target != "" ? @tr("Connecting") + " · " + root.operation-target + " · " + root.operation-stage : @tr("Connecting") + " · " + root.operation-stage) : (root.operation-target != "" ? root.operation-stage + " · " + root.operation-target : root.operation-stage)) : root.error-text != "" ? root.error-text : @tr("Idle");
+                color: root.operation-busy ? AppTheme.accent : root.error-text != "" ? (root.error-is-notice ? AppTheme.ink : root.error-is-warning ? (AppTheme.dark ? #fbbf24 : #bd8900) : AppTheme.error) : AppTheme.muted;
+                font-size: root.operation-busy ? 13px : 12px;
+                font-weight: root.operation-busy ? 600 : 400;
+                vertical-alignment: center;
+                overflow: elide;
+                accessible-label: self.text;
+            }
+            if root.wait-active: VerticalLayout {
+                alignment: center;
+                ActionButton {
+                    height: 26px;
+                    text: @tr("Cancel wait");
+                    clicked => { root.cancel-wait(); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    glyph: @image-url("../assets/log.svg");
+                    tint: AppTheme.ink;
+                    accessible-label: @tr("Session log");
+                    Tooltip { text: @markdown("\{@tr("Session log")}"); }
+                    clicked => { root.show-session-log(); }
+                }
+            }
+        }
+    }
+    if root.store-status != "": Text { text: root.store-status; color: AppTheme.muted; font-size: 12px; wrap: word-wrap; }
+}

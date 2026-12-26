@@ -1,0 +1,25 @@
+[package]
+name = "lazarus-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+authors.workspace = true
+description.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "Lazarus"
+path = "src/main.rs"
+
+[dependencies]
+lazarus-core = { path = "../lazarus-core" }
+slint = { version = "=1.19.1", default-features = false, features = ["std", "backend-winit", "renderer-software", "compat-1-18", "accessibility"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+uuid = { version = "=1.30.0", features = ["v4"] }
+zeroize = "=1.9.2"
+
+[build-dependencies]
+slint-build = "=1.19.1"

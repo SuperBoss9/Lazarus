@@ -1,0 +1,102 @@
+import { Button, ScrollView } from "std-widgets.slint";
+import { AppTheme } from "theme.slint";
+import { DetailGroup, ProfileLaunchItem } from "types.slint";
+import { IconButton, PresenceIndicator, ProfileLaunchButton, SectionTitle } from "components.slint";
+
+export component DetailsPanel inherits Rectangle {
+    in property <string> computer-key;
+    in property <string> computer-name;
+    in property <int> status;
+    in property <string> status-text;
+    in property <[ProfileLaunchItem]> profiles;
+    in property <[DetailGroup]> groups;
+    in property <bool> wait-active;
+    in property <string> operation-stage;
+    in property <string> error-text;
+    in property <bool> error-is-notice;
+    in property <bool> error-is-warning;
+    callback clear-selection();
+    callback connect-profile(string, string);
+    callback cancel-wait();
+    background: AppTheme.surface;
+    border-radius: 12px;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 6px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                Text { text: root.computer-name; color: AppTheme.ink; font-size: 16px; font-weight: 700; wrap: word-wrap; }
+                HorizontalLayout {
+                    spacing: 6px;
+                    PresenceIndicator { status: root.status; label: root.status-text; }
+                    Text { text: root.status-text; color: AppTheme.ink; font-size: 13px; wrap: word-wrap; vertical-alignment: center; accessible-role: none; }
+                }
+            }
+            IconButton {
+                glyph: @image-url("../assets/close.svg"); tint: AppTheme.ink;
+                accessible-label: @tr("Close details");
+                Tooltip { text: @markdown("\{@tr("Close details")}"); }
+                clicked => { root.clear-selection(); }
+            }
+        }
+        if root.operation-stage != "": Rectangle {
+            background: AppTheme.dark ? #1e3a5f : #e8f3ff;
+            border-radius: 6px;
+            VerticalLayout {
+                padding: 8px;
+                spacing: 4px;
+                Text { text: @tr("Current operation"); color: AppTheme.muted; font-size: 12px; }
+                Text { text: root.operation-stage; color: AppTheme.ink; wrap: word-wrap; }
+            }
+        }
+        if root.error-text != "": Rectangle {
+            background: root.error-is-notice ? (AppTheme.dark ? #1e293b : #eef2f7) : root.error-is-warning ? (AppTheme.dark ? #3f2e14 : #fff6e0) : (AppTheme.dark ? #482734 : #fff0f2);
+            border-radius: 6px;
+            VerticalLayout {
+                padding: 8px;
+                Text {
+                    text: root.error-text;
+                    color: root.error-is-notice ? AppTheme.ink : root.error-is-warning ? (AppTheme.dark ? #fbbf24 : #bd8900) : AppTheme.error;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        if root.wait-active: HorizontalLayout {
+            alignment: start;
+            Button { text: @tr("Cancel wait"); clicked => { root.cancel-wait(); } }
+        }
+        ScrollView {
+            min-height: 0px;
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding: 0px;
+                padding-right: 22px;
+                spacing: 12px;
+                if root.profiles.length > 0: VerticalLayout {
+                    spacing: 6px;
+                    SectionTitle { text: @tr("Connection profiles"); color: AppTheme.muted; font-size: 12px; }
+                    FlexboxLayout {
+                        spacing: 6px;
+                        for profile in root.profiles: ProfileLaunchButton {
+                            caption: profile.protocol + " — " + profile.name;
+                            label: @tr("Connect profile: ") + profile.name + " · " + root.computer-name;
+                            primary: profile.is-default;
+                            enabled: root.operation-stage == "";
+                            glyph: profile.protocol == "RDP" ? @image-url("../assets/rdp.svg") : profile.protocol == "SSH" ? @image-url("../assets/ssh.svg") : @image-url("../assets/web.svg");
+                            clicked => { root.connect-profile(root.computer-key, profile.key); }
+                        }
+                    }
+                }
+                for group in root.groups: VerticalLayout {
+                    spacing: 4px;
+                    SectionTitle { text: group.title; color: AppTheme.muted; font-size: 12px; }
+                    Text { text: group.body; color: AppTheme.ink; wrap: word-wrap; font-size: 13px; }
+                }
+                Rectangle { background: transparent; vertical-stretch: 1; }
+            }
+        }
+    }
+}

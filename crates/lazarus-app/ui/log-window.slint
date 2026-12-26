@@ -1,0 +1,129 @@
+import { CheckBox, TextEdit } from "std-widgets.slint";
+import { AppTheme } from "theme.slint";
+import { ActionButton } from "components.slint";
+
+export component LogWindow inherits Window {
+    title: @tr("Session log");
+    icon: @image-url("../assets/lazarus.png");
+    preferred-width: 760px;
+    preferred-height: 520px;
+    min-width: 520px;
+    min-height: 360px;
+    default-font-family: "Segoe UI";
+    default-font-size: 14px;
+    in property <bool> dark-theme: true;
+    in-out property <string> log-text;
+    in property <string> log-status;
+    in property <bool> logging-enabled: true;
+    in-out property <bool> auto-reload: true;
+    in property <int> scroll-token;
+    in-out property <bool> selection-copied;
+    callback copy-all();
+    callback copy-selected();
+    callback refresh-log();
+    callback clear-log();
+    callback close-log();
+    background: AppTheme.canvas;
+    changed dark-theme => {
+        AppTheme.dark = root.dark-theme;
+    }
+    changed scroll-token => {
+        root.scroll-to-end();
+    }
+    changed log-text => {
+        if root.auto-reload {
+            root.scroll-to-end();
+        }
+    }
+
+    public function scroll-to-end() {
+        log-edit.content-y = min(0px, log-edit.visible-height - log-edit.content-height);
+    }
+
+    public function copy-selection() -> bool {
+        if !log-edit.has-selection {
+            return false;
+        }
+        log-edit.copy();
+        return true;
+    }
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        Text {
+            text: @tr("Session log");
+            color: AppTheme.ink;
+            font-size: 20px;
+            font-weight: 700;
+        }
+        Text {
+            text: root.logging-enabled ? @tr("The log stays on this computer and does not store passwords.") : @tr("Session logging is turned off in Settings.");
+            color: AppTheme.muted;
+            wrap: word-wrap;
+        }
+        log-edit := TextEdit {
+            text <=> root.log-text;
+            read-only: true;
+            vertical-stretch: 1;
+            font-size: 13px;
+        }
+        if root.log-status != "": Text {
+            text: root.log-status;
+            color: AppTheme.accent;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            ActionButton { text: @tr("Copy all"); min-width: 118px; clicked => { root.copy-all(); } }
+            copy-selected-button := Rectangle {
+                height: 34px;
+                min-width: 168px;
+                horizontal-stretch: 0;
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: AppTheme.outline;
+                background: copy-touch.pressed ? (AppTheme.dark ? #243a54 : #dbeafe) : copy-touch.has-hover ? (AppTheme.dark ? #22304a : #e8f0fa) : AppTheme.surface;
+                accessible-role: AccessibleRole.button;
+                accessible-label: @tr("Copy selected");
+                accessible-action-default => {
+                    if root.copy-selection() {
+                        root.copy-selected();
+                    }
+                }
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    Text {
+                        text: @tr("Copy selected");
+                        color: AppTheme.ink;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                copy-touch := TouchArea {
+                    pointer-event(event) => {
+                        if event.kind == PointerEventKind.down {
+                            root.selection-copied = root.copy-selection();
+                        }
+                    }
+                    clicked => { root.copy-selected(); }
+                }
+            }
+            ActionButton { text: @tr("Refresh"); min-width: 100px; clicked => { root.refresh-log(); } }
+            ActionButton { text: @tr("Clear log"); min-width: 118px; clicked => { root.clear-log(); } }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            CheckBox {
+                text: @tr("Auto-reload");
+                checked <=> root.auto-reload;
+            }
+            Rectangle { horizontal-stretch: 1; }
+            ActionButton { text: @tr("Close"); min-width: 96px; clicked => { root.close-log(); } }
+        }
+    }
+}

@@ -1,0 +1,259 @@
+import { CheckBox, ScrollView } from "std-widgets.slint";
+import { AppTheme } from "theme.slint";
+import { ActionButton, EditorChoice, EditorField, SectionTitle } from "components.slint";
+
+component SettingsCard inherits Rectangle {
+    in property <string> title;
+    background: AppTheme.surface;
+    border-radius: 10px;
+    border-width: 1px; border-color: AppTheme.outline;
+    VerticalLayout {
+        padding: 16px; spacing: 10px;
+        SectionTitle { text: root.title; color: AppTheme.ink; }
+        @children
+    }
+}
+
+component Hint inherits Text { color: AppTheme.muted; wrap: word-wrap; }
+
+component FolderRow inherits VerticalLayout {
+    in property <string> title;
+    in property <string> path;
+    in property <string> open-name;
+    in property <string> copy-name;
+    callback open();
+    callback copy();
+    spacing: 6px;
+    Text { text: root.title; color: AppTheme.ink; }
+    Hint { text: root.path; }
+    HorizontalLayout {
+        spacing: 8px; alignment: start;
+        ActionButton { text: @tr("Open folder"); accessible-name: root.open-name; clicked => { root.open(); } }
+        ActionButton { text: @tr("Copy path"); accessible-name: root.copy-name; clicked => { root.copy(); } }
+    }
+}
+
+component ClientPathCard inherits SettingsCard {
+    in property <string> status;
+    in property <string> placeholder;
+    in property <bool> detectable: true;
+    in-out property <string> path;
+    callback browse();
+    callback use-detected();
+    if root.status != "": Hint { text: root.status; }
+    HorizontalLayout {
+        spacing: 8px;
+        EditorField { text <=> root.path; placeholder-text: root.placeholder; accessible-label: root.title; }
+        ActionButton { text: @tr("Browse"); clicked => { root.browse(); } }
+        if root.detectable: ActionButton { text: @tr("Use detected"); clicked => { root.use-detected(); } }
+    }
+}
+
+export component SettingsPage inherits Rectangle {
+    in property <string> storage-mode;
+    in property <string> portable-root-path;
+    in property <string> shared-config-path;
+    in property <string> local-settings-path;
+    in property <string> path-status;
+    in property <string> store-status;
+    in property <string> detect-rdp-status;
+    in property <string> detect-ssh-status;
+    in property <string> detect-terminal-status;
+    in property <string> detect-putty-compatible-status;
+    in property <string> detect-mobaxterm-status;
+    in property <string> detect-twindesk-status;
+    in property <string> detect-tailremote-status;
+    in property <bool> encrypted-mode;
+    in property <bool> configuration-locked;
+    in-out property <int> crypto-dialog;
+    in-out property <int> probe-mode;
+    in-out property <string> probe-interval;
+    in-out property <string> local-rdp-client;
+    in-out property <string> local-ssh-client;
+    in-out property <string> local-terminal-client;
+    in-out property <string> local-putty-compatible-client;
+    in-out property <string> local-mobaxterm-client;
+    in-out property <string> local-twindesk-client;
+    in-out property <string> local-tailremote-client;
+    in-out property <string> local-browser;
+    in-out property <int> settings-tab: 0;
+    in-out property <int> autosave-mode: 3;
+    in-out property <bool> session-log-enabled: true;
+    callback open-config-folder();
+    callback copy-config-path();
+    callback open-local-folder();
+    callback copy-local-path();
+    callback save-probe-settings();
+    callback rescan-clients();
+    callback save-local-clients();
+    callback apply-local-settings();
+    callback show-computers();
+    callback browse-client(int);
+    callback use-detected-client(int);
+
+    VerticalLayout {
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 4px; alignment: start;
+            ActionButton { tab: true; text: @tr("General"); selected: root.settings-tab == 0; clicked => { root.settings-tab = 0; } }
+            ActionButton { tab: true; text: @tr("Storage and protection"); selected: root.settings-tab == 1; clicked => { root.settings-tab = 1; } }
+            ActionButton { tab: true; text: @tr("Availability checks"); selected: root.settings-tab == 2; clicked => { root.settings-tab = 2; } }
+            ActionButton { tab: true; text: @tr("External clients"); selected: root.settings-tab == 3; clicked => { root.settings-tab = 3; } }
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding-right: 22px;
+                spacing: 12px;
+                alignment: start;
+                if root.settings-tab == 0: VerticalLayout {
+                    spacing: 12px;
+                    SettingsCard {
+                        title: @tr("Automatic save");
+                        HorizontalLayout {
+                            alignment: start;
+                            EditorChoice {
+                                width: 280px;
+                                model: [@tr("Autosave off"), @tr("Immediately"), @tr("After 3 minutes"), @tr("After 5 minutes"), @tr("After 15 minutes")];
+                                current-index <=> root.autosave-mode;
+                                accessible-label: @tr("Automatic save");
+                            }
+                        }
+                        Hint { text: @tr("If you exit before an automatic save, Lazarus still asks what to do with unsaved changes."); }
+                    }
+                    SettingsCard {
+                        title: @tr("Session log");
+                        CheckBox {
+                            text: @tr("Keep a session log");
+                            checked <=> root.session-log-enabled;
+                        }
+                        Hint { text: @tr("The log records connection attempts and results on this computer. Passwords are not stored. Apply writes this setting."); }
+                    }
+                    Hint { text: @tr("Language and theme stay in the lower part of the left panel."); }
+                    Hint { text: @tr("Apply writes local settings on this computer. Configuration changes still use Save."); }
+                }
+                if root.settings-tab == 1: VerticalLayout {
+                    spacing: 12px;
+                    SettingsCard {
+                        title: @tr("Storage and protection");
+                        Text { text: @tr("Storage mode: ") + root.storage-mode; color: AppTheme.ink; wrap: word-wrap; }
+                        if root.store-status != "": Hint { text: root.store-status; }
+                        Hint { text: @tr("Saved passwords are not sent through command lines, RDP files or environment variables. SSH uses a saved password through a local askpass pipe. RDP keeps the client password prompt unless a confirmed safe method exists."); }
+                        Hint { text: @tr("A forgotten master password cannot be recovered."); }
+                        if !root.encrypted-mode: HorizontalLayout {
+                            alignment: start;
+                            ActionButton { text: @tr("Enable encryption"); clicked => { root.crypto-dialog = 2; } }
+                        }
+                        if root.encrypted-mode && !root.configuration-locked: HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            ActionButton { text: @tr("Change master password"); clicked => { root.crypto-dialog = 3; } }
+                            ActionButton { text: @tr("Switch to open configuration"); clicked => { root.crypto-dialog = 4; } }
+                        }
+                    }
+                    SettingsCard {
+                        title: @tr("Configuration folders");
+                        VerticalLayout {
+                            spacing: 6px;
+                            Text { text: @tr("Portable folder"); color: AppTheme.ink; }
+                            Hint { text: root.portable-root-path; }
+                        }
+                        FolderRow {
+                            title: @tr("Shared configuration folder"); path: root.shared-config-path;
+                            open-name: @tr("Open configuration folder"); copy-name: @tr("Copy configuration path");
+                            open => { root.open-config-folder(); }
+                            copy => { root.copy-config-path(); }
+                        }
+                        FolderRow {
+                            title: @tr("Local settings folder"); path: root.local-settings-path;
+                            open-name: @tr("Open local settings folder"); copy-name: @tr("Copy local settings path");
+                            open => { root.open-local-folder(); }
+                            copy => { root.copy-local-path(); }
+                        }
+                        Hint { text: @tr("Synchronize the Lazarus folder. It is recommended not to synchronize the local folder, so it does not create extra traffic. Exclude local/ in the synchronizer. In Syncthing: Folder → Edit → Ignore Patterns, then add local and local/**. If local/ is still copied, Lazarus keeps each computer in its own subfolder."); }
+                        if root.path-status != "": Text { text: root.path-status; color: AppTheme.accent; wrap: word-wrap; }
+                    }
+                }
+                if root.settings-tab == 2: SettingsCard {
+                    title: @tr("Availability checks");
+                    Hint { text: @tr("Checks test the selected profile. No reply does not prove that the computer is powered off. Wake-on-LAN is never started by a check."); }
+                    HorizontalLayout {
+                        alignment: start;
+                        EditorChoice { width: 460px; model: [@tr("Off"), @tr("When Lazarus starts"), @tr("When a network is selected"), @tr("When a network is selected and periodically"), @tr("When Lazarus starts, a network is selected, and periodically")]; current-index <=> root.probe-mode; accessible-label: @tr("Availability check mode"); }
+                    }
+                    if root.probe-mode == 3 || root.probe-mode == 4: VerticalLayout {
+                        spacing: 6px;
+                        Text { text: @tr("Periodic interval (seconds)"); color: AppTheme.ink; }
+                        HorizontalLayout {
+                            alignment: start;
+                            EditorField { width: 120px; text <=> root.probe-interval; accessible-label: @tr("Periodic interval (seconds)"); }
+                        }
+                    }
+                }
+                if root.settings-tab == 3: VerticalLayout {
+                    spacing: 12px;
+                    Hint { text: @tr("Automatic search never overwrites a saved path and never downloads clients."); }
+                    HorizontalLayout {
+                        alignment: start;
+                        ActionButton { text: @tr("Search for clients again"); clicked => { root.rescan-clients(); } }
+                    }
+                    ClientPathCard {
+                        title: @tr("RDP client"); status: root.detect-rdp-status; path <=> root.local-rdp-client;
+                        placeholder: @tr("RDP client path, empty for mstsc.exe");
+                        browse => { root.browse-client(0); }
+                        use-detected => { root.use-detected-client(0); }
+                    }
+                    ClientPathCard {
+                        title: @tr("OpenSSH client"); status: root.detect-ssh-status; path <=> root.local-ssh-client;
+                        placeholder: @tr("SSH client path, empty for OpenSSH");
+                        browse => { root.browse-client(1); }
+                        use-detected => { root.use-detected-client(1); }
+                    }
+                    ClientPathCard {
+                        title: @tr("Windows Terminal"); status: root.detect-terminal-status; path <=> root.local-terminal-client;
+                        placeholder: @tr("Windows Terminal path, empty for automatic detection");
+                        browse => { root.browse-client(2); }
+                        use-detected => { root.use-detected-client(2); }
+                    }
+                    Hint { text: @tr("Windows Terminal cannot receive a saved Lazarus password. SSH keys, the agent and interactive sign-in remain available."); }
+                    ClientPathCard {
+                        title: @tr("PuTTY-compatible client"); status: root.detect-putty-compatible-status; path <=> root.local-putty-compatible-client;
+                        placeholder: @tr("PuTTY, KiTTY, RuTTY or another compatible client; empty for automatic detection");
+                        browse => { root.browse-client(9); }
+                        use-detected => { root.use-detected-client(9); }
+                    }
+                    Hint { text: @tr("PuTTY, KiTTY, RuTTY and other compatible clients use this one path and the same command line."); }
+                    ClientPathCard {
+                        title: @tr("MobaXterm"); status: root.detect-mobaxterm-status; path <=> root.local-mobaxterm-client;
+                        placeholder: @tr("MobaXterm path, empty for automatic detection");
+                        browse => { root.browse-client(10); }
+                        use-detected => { root.use-detected-client(10); }
+                    }
+                    Hint { text: @tr("PuTTY, its clones and MobaXterm do not receive a saved Lazarus password. The client asks for sign-in and checks the host key itself."); }
+                    ClientPathCard {
+                        title: @tr("TwinDesk client"); status: root.detect-twindesk-status; path <=> root.local-twindesk-client;
+                        placeholder: @tr("TwinDesk client path");
+                        browse => { root.browse-client(3); }
+                        use-detected => { root.use-detected-client(3); }
+                    }
+                    ClientPathCard {
+                        title: @tr("TailRemote client"); status: root.detect-tailremote-status; path <=> root.local-tailremote-client;
+                        placeholder: @tr("TailRemote client path, empty if unused");
+                        browse => { root.browse-client(4); }
+                        use-detected => { root.use-detected-client(4); }
+                    }
+                    ClientPathCard {
+                        title: @tr("Selected browser"); path <=> root.local-browser;
+                        placeholder: @tr("Selected browser path, empty for default");
+                        detectable: false;
+                        browse => { root.browse-client(5); }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px; alignment: start;
+            ActionButton { text: @tr("Apply"); primary: true; clicked => { root.apply-local-settings(); } }
+        }
+    }
+}

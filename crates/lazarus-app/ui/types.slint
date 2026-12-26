@@ -1,0 +1,13 @@
+// View models filled by Rust.
+export struct ProfileLaunchItem { key: string, name: string, protocol: string, is-default: bool }
+export struct ComputerItem {
+    key: string, name: string, os: string, network: string,
+    addresses: string, profile: string, profiles: [ProfileLaunchItem], favorite: bool, selected: bool,
+    status: int, status-text: string, wake: string,
+}
+export struct NetworkItem { key: string, name: string, count: int, selected: bool }
+export struct AddressItem { key: string, host: string, purpose: int, label: string, usage: string }
+export struct AccountItem { key: string, label: string, username: string, domain: string, source: int, usage: string, password: string, reveal: bool, has-secret: bool }
+export struct ProfileItem { key: string, name: string, protocol: string, is-default: bool }
+export struct WakeItem { name: string, enabled: bool, summary: string }
+export struct DetailGroup { title: string, body: string }

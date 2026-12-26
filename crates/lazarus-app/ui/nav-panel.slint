@@ -1,0 +1,161 @@
+import { ScrollView } from "std-widgets.slint";
+import { AppTheme } from "theme.slint";
+import { NetworkItem } from "types.slint";
+import { IconButton, LazarusMark, NavRow } from "components.slint";
+
+export component NavPanel inherits Rectangle {
+    in property <bool> overlay-visible;
+    in property <bool> all-visible;
+    in property <bool> favorites-visible;
+    in property <[NetworkItem]> networks;
+    in property <bool> settings-visible;
+    in property <bool> about-visible;
+    in property <bool> dark-theme;
+    in property <string> language-code;
+    in property <string> app-version;
+    in property <bool> unsaved;
+    in property <bool> save-error;
+    in property <string> save-tooltip;
+    callback navigate(int);
+    callback choose-network(string);
+    callback show-computers();
+    callback add-network();
+    callback add-computer();
+    callback open-network-menu(string, length, length);
+    callback show-settings();
+    callback show-about();
+    callback toggle-theme();
+    callback toggle-language();
+    callback save-configuration();
+    width: 232px;
+    background: AppTheme.surface;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 10px;
+            height: 48px;
+            VerticalLayout {
+                alignment: center;
+                LazarusMark { width: 36px; height: 36px; }
+            }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                Text {
+                    text: "Lazarus";
+                    color: AppTheme.ink;
+                    font-size: 22px;
+                    font-weight: 700;
+                    horizontal-alignment: left;
+                }
+                Text {
+                    text: root.app-version;
+                    color: AppTheme.muted;
+                    font-size: 11px;
+                    horizontal-alignment: left;
+                }
+            }
+        }
+        HorizontalLayout {
+            padding-right: 18px;
+            Text { text: @tr("COMPUTERS"); color: AppTheme.muted; font-size: 10px; vertical-alignment: center; horizontal-stretch: 1; }
+            IconButton {
+                glyph: @image-url("../assets/plus.svg"); tint: AppTheme.ink;
+                accessible-label: @tr("Add computer");
+                Tooltip { text: @markdown("\{@tr("Add computer")}"); }
+                clicked => { root.add-computer(); }
+            }
+        }
+        NavRow {
+            label: @tr("All computers");
+            selected: !root.overlay-visible && root.all-visible;
+            clicked => { root.navigate(0); root.show-computers(); }
+        }
+        NavRow {
+            label: @tr("Favorites");
+            selected: !root.overlay-visible && root.favorites-visible;
+            clicked => { root.navigate(1); root.show-computers(); }
+        }
+        HorizontalLayout {
+            padding-right: 18px;
+            Text { text: @tr("NETWORKS"); color: AppTheme.muted; font-size: 10px; vertical-alignment: center; horizontal-stretch: 1; }
+            IconButton {
+                glyph: @image-url("../assets/plus.svg"); tint: AppTheme.ink;
+                accessible-label: @tr("Add network");
+                Tooltip { text: @markdown("\{@tr("Add network")}"); }
+                clicked => { root.add-network(); }
+            }
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            min-height: 70px;
+            VerticalLayout {
+                spacing: 2px;
+                padding: 0px;
+                padding-right: 18px;
+                for network in root.networks: HorizontalLayout {
+                    spacing: 2px;
+                    height: 32px;
+                    NavRow {
+                        horizontal-stretch: 1;
+                        label: network.name + " (" + network.count + ")";
+                        accessible-name: network.name + " (" + network.count + ")";
+                        selected: network.selected && !root.overlay-visible;
+                        clicked => { root.choose-network(network.key); root.show-computers(); }
+                    }
+                    network-more := IconButton {
+                        glyph: @image-url("../assets/more.svg"); tint: AppTheme.ink;
+                        accessible-label: @tr("Network actions: ") + network.name;
+                        Tooltip { text: @markdown("\{@tr("Network actions: ") + network.name}"); }
+                        clicked => {
+                            root.choose-network(network.key);
+                            root.show-computers();
+                            root.open-network-menu(network.key, network-more.absolute-position.x, network-more.absolute-position.y + network-more.height);
+                        }
+                    }
+                }
+                if root.networks.length == 0: Text {
+                    text: @tr("No networks added"); color: AppTheme.muted; wrap: word-wrap;
+                }
+                Rectangle { background: transparent; vertical-stretch: 1; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            IconButton {
+                glyph: @image-url("../assets/save.svg");
+                tint: root.save-error ? (AppTheme.dark ? #fb7185 : #c62b42) : root.unsaved ? AppTheme.accent : AppTheme.ink;
+                accessible-label: @tr("Save configuration");
+                Tooltip { text: @markdown("\{root.save-tooltip != "" ? root.save-tooltip : @tr("Save configuration")}"); }
+                clicked => { root.save-configuration(); }
+            }
+            IconButton {
+                glyph: @image-url("../assets/gear.svg"); tint: root.settings-visible ? AppTheme.accent : AppTheme.ink;
+                accessible-label: @tr("Settings");
+                Tooltip { text: @markdown("\{@tr("Settings")}"); }
+                clicked => { root.show-settings(); }
+            }
+            IconButton {
+                glyph: @image-url("../assets/info.svg"); tint: root.about-visible ? AppTheme.accent : AppTheme.ink;
+                accessible-label: @tr("About");
+                Tooltip { text: @markdown("\{@tr("About")}"); }
+                clicked => { root.show-about(); }
+            }
+            IconButton {
+                tint: AppTheme.ink;
+                glyph: root.dark-theme ? @image-url("../assets/sun.svg") : @image-url("../assets/moon.svg");
+                accessible-label: root.dark-theme ? @tr("Switch to light theme") : @tr("Switch to dark theme");
+                Tooltip { text: @markdown("\{root.dark-theme ? @tr("Switch to light theme") : @tr("Switch to dark theme")}"); }
+                clicked => { root.toggle-theme(); }
+            }
+            IconButton {
+                tint: AppTheme.ink;
+                glyph: @image-url("../assets/language.svg");
+                accessible-label: root.language-code == "RU" ? @tr("Switch language to English") : @tr("Switch language to Russian");
+                Tooltip { text: @markdown("\{root.language-code == "RU" ? @tr("Switch language to English") : @tr("Switch language to Russian")}"); }
+                clicked => { root.toggle-language(); }
+            }
+        }
+    }
+}

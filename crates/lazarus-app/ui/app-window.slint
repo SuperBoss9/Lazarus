@@ -1,0 +1,1163 @@
+import { Button, CheckBox, ComboBox, LineEdit, Palette, ScrollView } from "std-widgets.slint";
+import { AppTheme } from "theme.slint";
+import { ProfileLaunchItem, ComputerItem, NetworkItem, AddressItem, AccountItem, ProfileItem, WakeItem, DetailGroup } from "types.slint";
+import { EditorChoice, EditorField, EditorText, IconButton, SectionTitle } from "components.slint";
+import { AboutPage } from "about-page.slint";
+import { SettingsPage } from "settings-page.slint";
+import { CryptoDialog } from "crypto-dialog.slint";
+import { NavPanel } from "nav-panel.slint";
+import { ComputerList, WorkspaceHeader } from "computer-list.slint";
+import { OverflowMenuPanel } from "popup-menu.slint";
+import { DetailsPanel } from "details-panel.slint";
+import { LogWindow } from "log-window.slint";
+
+export { ProfileLaunchItem, ComputerItem, NetworkItem, AddressItem, AccountItem, ProfileItem, WakeItem, DetailGroup }
+export { LogWindow }
+
+export component AppWindow inherits Window {
+    title: root.app-version == "" ? "Lazarus" : "Lazarus " + root.app-version;
+    icon: @image-url("../assets/lazarus.png");
+    preferred-width: 1200px;
+    preferred-height: 760px;
+    min-width: 800px;
+    min-height: 600px;
+    default-font-family: "Segoe UI";
+    default-font-size: 14px;
+
+    in property <bool> dark-theme: true;
+    in property <bool> about-visible: false;
+    in property <bool> settings-visible: false;
+    private property <bool> overlay-visible: root.about-visible || root.settings-visible;
+    in property <string> app-version;
+    in property <string> repository-url;
+    in property <string> link-error;
+    in property <string> language-code: "EN";
+    private property <bool> wide: root.width >= 1120px;
+    in-out property <bool> details-open: false;
+    private property <bool> panel-visible: !root.overlay-visible && root.details-open && root.details-text != "";
+    in property <[ComputerItem]> computers;
+    in property <[ProfileLaunchItem]> details-profiles;
+    in property <string> details-computer-key;
+    in property <string> details-computer-name;
+    in property <[NetworkItem]> networks;
+    in property <string> section-title;
+    in property <string> network-description;
+    in property <bool> favorites-visible;
+    in property <bool> all-visible: true;
+    in-out property <string> search-text;
+    in property <int> sort-index;
+    in property <bool> table-view;
+    in property <int> result-count;
+    in property <string> empty-message;
+    in property <bool> empty-add-actions;
+    in property <bool> filters-active;
+    in property <string> details-text;
+    in property <[DetailGroup]> details-groups;
+    in property <int> details-status;
+    in property <string> details-status-text;
+    in property <string> error-text;
+    in property <bool> error-is-notice;
+    in property <bool> wait-active;
+    in property <string> operation-stage;
+    in property <string> operation-target;
+    in property <bool> operation-busy;
+    in property <bool> operation-connect;
+    in property <string> connecting-key;
+    in-out property <bool> session-log-enabled: true;
+    callback show-session-log();
+    in property <bool> error-is-warning;
+    in property <string> store-status;
+    in property <string> settings-store-status;
+    in property <string> save-status;
+    in property <string> save-tooltip;
+    in property <bool> unsaved;
+    in property <bool> save-cancel-visible;
+    in property <bool> save-error;
+    in property <bool> apply-saves;
+    in-out property <string> card-menu-key;
+    private property <int> overflow-kind;
+    private property <string> overflow-computer-name;
+    private property <length> overflow-x;
+    private property <length> overflow-y;
+    private property <length> overflow-height: root.overflow-kind == 2 ? 118px : 214px;
+    callback save-configuration();
+    callback cancel-save();
+    callback save-and-exit();
+    callback connect-profile(string, string);
+    callback connect-default(string);
+    callback connect-direct(string, string);
+    callback computer-menu-action(int, string);
+    in property <[string]> conflict-choices;
+    in-out property <int> conflict-index;
+    in property <bool> conflict-field-mode;
+    in property <bool> conflict-integrity-mode;
+    in-out property <int> conflict-action;
+    callback resolve-conflict();
+    in property <string> foreign-file-list;
+    callback quarantine-foreign-files();
+    in property <string> host-key-fingerprint;
+    callback confirm-host-key();
+    in property <string> recipient-review-list;
+    callback confirm-recipient();
+    callback navigate(int);
+    callback choose-network(string);
+    callback search-changed(string);
+    callback sort-changed(int);
+    callback set-table(bool);
+    callback select-computer(string);
+    callback reset-filters();
+    callback clear-selection();
+    callback show-computers();
+    callback show-about();
+    callback show-settings();
+    callback toggle-theme();
+    callback toggle-language();
+    callback open-repository();
+    callback connect-selected();
+    callback wake-selected();
+    callback check-selected();
+    callback wake-connect-selected();
+    callback cancel-wait();
+    in-out property <string> local-rdp-client;
+    in-out property <string> local-ssh-client;
+    in-out property <string> local-terminal-client;
+    in-out property <string> local-putty-compatible-client;
+    in-out property <string> local-mobaxterm-client;
+    in-out property <string> local-twindesk-client;
+    in-out property <string> local-tailremote-client;
+    in-out property <string> local-browser;
+    in property <string> detect-rdp-status;
+    in property <string> detect-ssh-status;
+    in property <string> detect-terminal-status;
+    in property <string> detect-putty-compatible-status;
+    in property <string> detect-mobaxterm-status;
+    in property <string> detect-twindesk-status;
+    in property <string> detect-tailremote-status;
+    in-out property <int> probe-mode: 2;
+    in-out property <string> probe-interval: "30";
+    in-out property <int> autosave-mode: 3;
+    in property <string> portable-root-path;
+    in property <string> shared-config-path;
+    in property <string> local-settings-path;
+    in property <string> storage-mode;
+    in property <string> path-status;
+    callback save-local-clients();
+    callback rescan-clients();
+    callback browse-client(int);
+    callback use-detected-client(int);
+    callback save-probe-settings();
+    callback apply-local-settings();
+    callback open-config-folder();
+    callback open-local-folder();
+    callback copy-config-path();
+    callback copy-local-path();
+    in property <bool> encrypted-mode;
+    in property <bool> configuration-locked;
+    in-out property <int> crypto-dialog;
+    in-out property <bool> crypto-busy;
+    in-out property <string> crypto-status;
+    in-out property <string> master-password;
+    in-out property <string> master-password-confirm;
+    in-out property <string> master-password-current;
+    callback unlock-configuration();
+    callback enable-encryption();
+    callback change-master-password();
+    callback disable-encryption();
+    in property <bool> network-selected;
+    in-out property <int> dialog-kind;
+    in-out property <string> editor-name;
+    in-out property <string> editor-description;
+    in-out property <string> editor-subnets;
+    in-out property <string> editor-locality;
+    in-out property <string> editor-routes;
+    in property <[WakeItem]> wake-methods;
+    in-out property <bool> wake-open;
+    in-out property <int> wake-index: -1;
+    in-out property <int> wake-removal: -1;
+    in-out property <string> wake-name;
+    in-out property <int> wake-kind;
+    in-out property <string> wake-host;
+    in-out property <string> wake-port;
+    in-out property <string> wake-timeout;
+    in-out property <int> wake-applicability;
+    in-out property <int> wake-transport;
+    in-out property <bool> wake-enabled;
+    in-out property <string> wake-login;
+    in-out property <string> wake-password;
+    in-out property <string> wake-password-mask;
+    in-out property <bool> wake-password-reveal;
+    in-out property <bool> wake-has-secret;
+    in-out property <bool> wake-auto-broadcast: true;
+    in-out property <string> wake-udp-port: "9";
+    in-out property <string> wake-broadcast;
+    in property <int> wake-source;
+    in-out property <bool> editor-advanced-open;
+    callback wake-action(int, int);
+    callback commit-wake();
+    changed wake-open => { if !root.wake-open && (root.dialog-kind == 1 || root.dialog-kind == 2) { editor-name-field.focus(); } }
+    in property <string> editor-summary;
+    in-out property <string> editor-error;
+    in-out property <int> editor-focus-field;
+    in-out property <int> editor-invalid-field;
+    in-out property <int> editor-tab: 0;
+    in-out property <bool> editor-include-computers;
+    callback network-action(int);
+    callback commit-network();
+    callback cancel-dialog();
+    callback discard-and-exit();
+    in property <[string]> computer-networks;
+    in-out property <int> computer-network-index;
+    in-out property <int> computer-os;
+    in-out property <string> computer-notes;
+    in-out property <string> computer-mac;
+    in-out property <string> router-search;
+    in property <[string]> router-clients;
+    in property <string> router-lookup-status;
+    in-out property <int> router-client-index: -1;
+    in-out property <bool> router-add-ip: true;
+    in property <bool> router-ip-offer;
+    in property <bool> router-lookup-confirm;
+    callback lookup-router-clients();
+    callback confirm-router-recipient();
+    callback select-router-client(int);
+    callback router-client-changed(int);
+    in-out property <bool> computer-favorite;
+    in-out property <bool> computer-wake;
+    in-out property <[AddressItem]> computer-addresses;
+    in-out property <[AccountItem]> computer-accounts;
+    in-out property <int> account-removal: -1;
+    in-out property <bool> account-open;
+    in-out property <int> account-index: -1;
+    in-out property <string> account-label;
+    in-out property <string> account-username;
+    in-out property <string> account-domain;
+    in-out property <string> account-password;
+    in-out property <string> account-password-mask;
+    in-out property <bool> account-reveal;
+    in-out property <bool> account-has-secret;
+    in-out property <int> account-source;
+    in-out property <string> account-usage;
+    in-out property <bool> account-overwrite-windows;
+    in-out property <bool> account-windows-confirm;
+    in-out property <string> account-windows-status;
+    callback account-action(int, int);
+    callback commit-account();
+    callback save-account-windows();
+    callback computer-action(int, string);
+    callback add-address();
+    callback remove-address(int);
+    callback commit-computer();
+    in property <[ProfileItem]> computer-profiles;
+    in-out property <bool> profile-open;
+    in-out property <string> profile-key;
+    in-out property <string> profile-copy-key;
+    in-out property <string> profile-name;
+    in-out property <int> profile-protocol;
+    in property <[string]> profile-addresses;
+    in property <[string]> profile-accounts;
+    in-out property <int> profile-address;
+    in-out property <int> profile-account;
+    in-out property <string> profile-port;
+    in-out property <string> profile-url;
+    in-out property <string> profile-peer;
+    in-out property <int> profile-client;
+    in-out property <int> profile-display;
+    in-out property <bool> profile-auto-size;
+    in-out property <bool> profile-dynamic;
+    in-out property <string> profile-width;
+    in-out property <string> profile-height;
+    in-out property <string> profile-monitors;
+    in-out property <bool> profile-slow;
+    in-out property <bool> profile-audio;
+    in-out property <bool> profile-clipboard;
+    in-out property <bool> profile-printers;
+    in-out property <bool> profile-drives;
+    in-out property <bool> profile-smart-cards;
+    in-out property <int> profile-auth: 1;
+    in-out property <bool> profile-create-open;
+    in-out property <int> rdp-import-kind;
+    in property <[string]> rdp-mru-items;
+    in-out property <int> rdp-mru-index: -1;
+    in property <string> rdp-import-status;
+    in property <string> rdp-import-skipped;
+    in-out property <bool> rdp-import-confirm;
+    in-out property <bool> rdp-import-needs-confirm;
+    in-out property <int> profile-removal: -1;
+    in-out property <string> profile-delete-key;
+    in property <bool> profile-replacement-required;
+    in property <[string]> profile-replacements;
+    in property <[string]> profile-replacement-keys;
+    in-out property <int> profile-replacement: -1;
+    callback profile-action(int, string);
+    callback commit-profile();
+    callback profile-protocol-changed(int);
+    callback rdp-import-action(int);
+    callback export-rdp-profile(string);
+    changed account-username => { root.account-windows-confirm = false; root.account-overwrite-windows = false; }
+    changed account-domain => { root.account-windows-confirm = false; root.account-overwrite-windows = false; }
+    changed computer-addresses => { root.account-windows-confirm = false; root.account-overwrite-windows = false; }
+    changed profile-port => { root.account-windows-confirm = false; root.account-overwrite-windows = false; }
+    changed profile-address => { root.account-windows-confirm = false; root.account-overwrite-windows = false; }
+    changed dialog-kind => {
+        if root.dialog-kind == 0 { root.profile-open = false; root.wake-open = false; root.account-open = false; root.profile-create-open = false; }
+        if root.dialog-kind == 1 || root.dialog-kind == 2 || root.dialog-kind == 3 || (root.dialog-kind >= 6 && root.dialog-kind <= 8) { editor-name-field.focus(); }
+        else if root.dialog-kind > 0 { cancel-dialog-button.focus(); }
+        else { main-focus.focus(); }
+        root.editor-invalid-field = 0;
+        root.editor-focus-field = 0;
+        root.editor-tab = 0;
+    }
+    changed crypto-dialog => {
+        root.editor-error = "";
+        if root.crypto-dialog == 0 {
+            root.crypto-busy = false;
+            root.crypto-status = "";
+        }
+        if root.crypto-dialog == 0 && root.dialog-kind == 0 { main-focus.focus(); }
+    }
+    changed editor-focus-field => {
+        if root.editor-focus-field == 1 { editor-name-field.focus(); }
+    }
+
+    background: AppTheme.canvas;
+    init => {
+        AppTheme.dark = root.dark-theme;
+        Palette.color-scheme = root.dark-theme ? ColorScheme.dark : ColorScheme.light;
+    }
+    changed dark-theme => {
+        AppTheme.dark = root.dark-theme;
+        Palette.color-scheme = root.dark-theme ? ColorScheme.dark : ColorScheme.light;
+    }
+    forward-focus: main-focus;
+
+    main-focus := FocusScope {
+        enabled: root.dialog-kind == 0;
+        focus-on-tab-navigation: false;
+        key-pressed(event) => {
+            if (event.modifiers.control && (event.text == "s" || event.text == "S" || event.text == "ы" || event.text == "Ы")) {
+                root.save-configuration();
+                return accept;
+            }
+            if (event.text == Key.Escape && overflow-popup.is-open) {
+                overflow-popup.close();
+                return accept;
+            }
+            if (event.text == Key.Escape && root.overlay-visible) {
+                root.show-computers();
+                main-focus.focus();
+                return accept;
+            }
+            if (event.text == Key.Escape) {
+                if (root.details-open) { root.details-open = false; }
+                else { root.reset-filters(); }
+                main-focus.focus();
+                return accept;
+            }
+            reject
+        }
+
+        VerticalLayout {
+            x: 0px; y: 0px;
+            padding: 0px;
+            spacing: 0px;
+            HorizontalLayout {
+                spacing: 0px;
+                NavPanel {
+                    overlay-visible: root.overlay-visible;
+                    all-visible: root.all-visible;
+                    favorites-visible: root.favorites-visible;
+                    networks: root.networks;
+                    settings-visible: root.settings-visible;
+                    about-visible: root.about-visible;
+                    dark-theme: root.dark-theme;
+                    language-code: root.language-code;
+                    app-version: root.app-version;
+                    unsaved: root.unsaved;
+                    save-error: root.save-error;
+                    save-tooltip: root.save-tooltip;
+                    navigate(section) => { root.navigate(section); }
+                    choose-network(key) => { root.choose-network(key); }
+                    show-computers => { root.show-computers(); }
+                    add-network => { root.network-action(1); }
+                    add-computer => { root.computer-action(6, ""); }
+                    save-configuration => { root.save-configuration(); }
+                    open-network-menu(key, x, y) => {
+                        root.overflow-kind = 2;
+                        root.card-menu-key = key;
+                        root.overflow-computer-name = "";
+                        root.overflow-x = x;
+                        root.overflow-y = y;
+                        overflow-popup.show();
+                    }
+                    show-settings => { root.show-settings(); }
+                    show-about => { root.show-about(); }
+                    toggle-theme => { root.toggle-theme(); }
+                    toggle-language => { root.toggle-language(); }
+                }
+                Rectangle { width: 1px; background: AppTheme.outline; }
+                VerticalLayout {
+                    padding: root.width < 1000px ? 14px : 20px;
+                    spacing: 10px;
+                    if root.overlay-visible: Text {
+                        text: root.settings-visible ? @tr("Settings") : @tr("About");
+                        color: AppTheme.ink;
+                        font-size: 22px;
+                        font-weight: 700;
+                    }
+                    if !root.overlay-visible: WorkspaceHeader {
+                        search-text <=> root.search-text;
+                        section-title: root.section-title;
+                        network-description: root.network-description;
+                        result-count: root.result-count;
+                        sort-index: root.sort-index;
+                        table-view: root.table-view;
+                        filters-active: root.filters-active;
+                        error-text: root.error-text;
+                        error-is-notice: root.error-is-notice;
+                        error-is-warning: root.error-is-warning;
+                        operation-stage: root.operation-stage;
+                        operation-target: root.operation-target;
+                        operation-busy: root.operation-busy;
+                        operation-connect: root.operation-connect;
+                        wait-active: root.wait-active;
+                        store-status: root.store-status;
+                        search-changed(text) => { root.search-changed(text); }
+                        sort-changed(index) => { root.sort-changed(index); }
+                        set-table(table) => { root.set-table(table); }
+                        reset-filters => { root.reset-filters(); }
+                        cancel-wait => { root.cancel-wait(); }
+                        show-session-log => { root.show-session-log(); }
+                    }
+                    workspace := GridLayout {
+                        spacing: 12px;
+                        vertical-stretch: 1;
+                        min-height: 0px;
+                        Rectangle {
+                            col: 0; row: 0;
+                            min-width: 0px; min-height: 0px;
+                            horizontal-stretch: 1;
+                            vertical-stretch: 1;
+                            background: transparent;
+
+                            if !root.overlay-visible: ComputerList {
+                                width: 100%; height: 100%;
+                                computers: root.computers;
+                                result-count: root.result-count;
+                                empty-message: root.empty-message;
+                                empty-add-actions: root.empty-add-actions;
+                                table-view: root.table-view;
+                                connecting: root.operation-connect;
+                                connecting-key: root.connecting-key;
+                                details-open <=> root.details-open;
+                                select-computer(key) => { root.select-computer(key); }
+                                connect-default(key) => { root.connect-default(key); }
+                                connect-profile(computer, profile) => { root.connect-profile(computer, profile); }
+                                computer-action(action, key) => { root.computer-action(action, key); }
+                                open-computer-menu(key, name, x, y) => {
+                                    root.overflow-kind = 1;
+                                    root.card-menu-key = key;
+                                    root.overflow-computer-name = name;
+                                    root.overflow-x = x;
+                                    root.overflow-y = y;
+                                    overflow-popup.show();
+                                }
+                                add-network => { root.network-action(1); }
+                                add-computer => { root.computer-action(6, ""); }
+                            }
+
+                            if root.about-visible: AboutPage {
+                                width: 100%; height: 100%;
+                                app-version: root.app-version;
+                                repository-url: root.repository-url;
+                                link-error: root.link-error;
+                                open-repository => { root.open-repository(); }
+                                show-computers => { root.show-computers(); }
+                            }
+                            if root.settings-visible: SettingsPage {
+                                width: 100%; height: 100%;
+                                storage-mode: root.storage-mode;
+                                portable-root-path: root.portable-root-path;
+                                shared-config-path: root.shared-config-path;
+                                local-settings-path: root.local-settings-path;
+                                path-status: root.path-status;
+                                store-status: root.settings-store-status;
+                                detect-rdp-status: root.detect-rdp-status;
+                                detect-ssh-status: root.detect-ssh-status;
+                                detect-terminal-status: root.detect-terminal-status;
+                                detect-putty-compatible-status: root.detect-putty-compatible-status;
+                                detect-mobaxterm-status: root.detect-mobaxterm-status;
+                                detect-twindesk-status: root.detect-twindesk-status;
+                                detect-tailremote-status: root.detect-tailremote-status;
+                                encrypted-mode: root.encrypted-mode;
+                                configuration-locked: root.configuration-locked;
+                                crypto-dialog <=> root.crypto-dialog;
+                                probe-mode <=> root.probe-mode;
+                                probe-interval <=> root.probe-interval;
+                                autosave-mode <=> root.autosave-mode;
+                                local-rdp-client <=> root.local-rdp-client;
+                                local-ssh-client <=> root.local-ssh-client;
+                                local-terminal-client <=> root.local-terminal-client;
+                                local-putty-compatible-client <=> root.local-putty-compatible-client;
+                                local-mobaxterm-client <=> root.local-mobaxterm-client;
+                                local-twindesk-client <=> root.local-twindesk-client;
+                                local-tailremote-client <=> root.local-tailremote-client;
+                                local-browser <=> root.local-browser;
+                                session-log-enabled <=> root.session-log-enabled;
+                                open-config-folder => { root.open-config-folder(); }
+                                copy-config-path => { root.copy-config-path(); }
+                                open-local-folder => { root.open-local-folder(); }
+                                copy-local-path => { root.copy-local-path(); }
+                                save-probe-settings => { root.save-probe-settings(); }
+                                rescan-clients => { root.rescan-clients(); }
+                                save-local-clients => { root.save-local-clients(); }
+                                apply-local-settings => { root.apply-local-settings(); }
+                                show-computers => { root.show-computers(); }
+                                browse-client(index) => { root.browse-client(index); }
+                                use-detected-client(index) => { root.use-detected-client(index); }
+                            }
+                        }
+                    if root.panel-visible: DetailsPanel {
+                        col: root.wide ? 1 : 0;
+                        row: root.wide ? 0 : 1;
+                        min-width: root.wide ? 292px : 0px;
+                        max-width: root.wide ? 292px : 100000px;
+                        min-height: 0px;
+                        max-height: root.wide ? 100000px : min(240px, max(168px, (root.height - 380px) * 0.42));
+                        preferred-height: root.wide ? 400px : min(240px, max(168px, (root.height - 380px) * 0.42));
+                        computer-key: root.details-computer-key;
+                        computer-name: root.details-computer-name;
+                        status: root.details-status;
+                        status-text: root.details-status-text;
+                        profiles: root.details-profiles;
+                        groups: root.details-groups;
+                        wait-active: root.wait-active;
+                        operation-stage: root.operation-stage;
+                        error-text: root.error-text;
+                        error-is-notice: root.error-is-notice;
+                        error-is-warning: root.error-is-warning;
+                        clear-selection => { root.details-open = false; }
+                        connect-profile(computer, profile) => { root.connect-profile(computer, profile); }
+                        cancel-wait => { root.cancel-wait(); }
+                    }
+                    }
+                }
+            }
+            Rectangle {
+                height: 36px;
+                background: AppTheme.surface;
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 20px;
+                    spacing: 8px;
+                    Text {
+                        text: root.save-status != "" ? root.save-status : @tr("Saved locally");
+                        color: root.unsaved ? (AppTheme.dark ? #fbbf24 : #bd8900) : AppTheme.accent;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+                    if root.save-cancel-visible: Button {
+                        height: 24px;
+                        text: @tr("Cancel save");
+                        clicked => { root.cancel-save(); }
+                    }
+                    Text {
+                        text: @tr("Connect checks the selected profile. Wake does not confirm that the computer started.");
+                        color: AppTheme.muted;
+                        font-size: 11px;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+    overflow-popup := PopupWindow {
+        close-policy: close-on-click-outside;
+        x: max(8px, min(root.overflow-x, root.width - 228px));
+        y: root.overflow-y + root.overflow-height + 8px > root.height ? max(8px, root.overflow-y - root.overflow-height - 32px) : root.overflow-y;
+        width: 220px;
+        height: root.overflow-height;
+        OverflowMenuPanel {
+            width: 100%; height: 100%;
+            kind: root.overflow-kind;
+            computer-name: root.overflow-computer-name;
+            edit => {
+                overflow-popup.close();
+                if root.overflow-kind == 2 { root.network-action(2); }
+                else { root.computer-action(7, root.card-menu-key); }
+            }
+            duplicate => {
+                overflow-popup.close();
+                if root.overflow-kind == 2 { root.network-action(3); }
+                else { root.computer-action(8, root.card-menu-key); }
+            }
+            delete => {
+                overflow-popup.close();
+                if root.overflow-kind == 2 { root.network-action(4); }
+                else { root.computer-action(9, root.card-menu-key); }
+            }
+            check => { overflow-popup.close(); root.computer-menu-action(1, root.card-menu-key); }
+            wake => { overflow-popup.close(); root.computer-menu-action(2, root.card-menu-key); }
+            connect-direct => { overflow-popup.close(); root.computer-menu-action(3, root.card-menu-key); }
+        }
+    }
+    Rectangle {
+        visible: root.dialog-kind > 0;
+        background: #00000088;
+        TouchArea { }
+        FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.Escape { if root.wake-open && root.dialog-kind != 5 { root.wake-open = false; } else if root.profile-open && root.dialog-kind != 5 { root.profile-open = false; } else if root.account-open && root.dialog-kind != 5 { root.account-open = false; } else if root.profile-create-open && root.dialog-kind != 5 { root.profile-create-open = false; } else { root.cancel-dialog(); } return accept; }
+                reject
+            }
+            Rectangle {
+                x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+                width: min(root.dialog-kind == 4 || root.dialog-kind == 5 || root.dialog-kind == 9 || root.dialog-kind == 10 ? 460px : 700px, root.width - 40px);
+                height: min(root.account-open ? root.height - 32px : root.dialog-kind == 4 || root.dialog-kind == 5 || root.dialog-kind == 9 || root.dialog-kind == 10 || root.dialog-kind == 12 ? 280px : root.dialog-kind == 3 || root.dialog-kind == 8 || root.dialog-kind == 11 || root.dialog-kind == 14 ? 420px : 620px, root.height - 32px);
+                background: AppTheme.surface; border-radius: 12px;
+                border-width: 1px; border-color: AppTheme.outline;
+                VerticalLayout {
+                    padding: 20px; spacing: 12px;
+                    Text {
+                        text: root.wake-open && root.dialog-kind < 3 ? root.editor-name + @tr(" — wake method") : root.account-open && (root.dialog-kind == 6 || root.dialog-kind == 7) ? root.editor-name + @tr(" — account") : root.profile-open && (root.dialog-kind == 6 || root.dialog-kind == 7) ? root.editor-name + " — " + (root.profile-protocol == 0 ? @tr("RDP profile") : root.profile-protocol == 1 ? @tr("SSH profile") : @tr("connection profile")) : root.profile-create-open && (root.dialog-kind == 6 || root.dialog-kind == 7) ? root.editor-name + @tr(" — add profile") : root.dialog-kind == 13 ? @tr("Unconfirmed configuration files") : root.dialog-kind == 12 ? @tr("Confirm SSH host key") : root.dialog-kind == 14 ? @tr("Confirm the recipient") : root.dialog-kind == 11 ? @tr("Configuration conflict") : root.dialog-kind == 6 ? @tr("Add computer") : root.dialog-kind == 7 ? @tr("Edit computer") : root.dialog-kind == 8 ? @tr("Duplicate computer") : root.dialog-kind == 9 ? @tr("Delete computer") : root.dialog-kind == 10 ? @tr("Error") : root.dialog-kind == 1 ? @tr("Add network") : root.dialog-kind == 2 ? @tr("Edit network") : root.dialog-kind == 3 ? @tr("Duplicate network") : root.dialog-kind == 4 ? @tr("Delete network") : @tr("Unsaved data");
+                        color: AppTheme.ink; font-size: 22px; font-weight: 600; wrap: word-wrap;
+                    }
+                    if !root.wake-open && !root.profile-open && !root.account-open && !root.profile-create-open && (root.dialog-kind == 6 || root.dialog-kind == 7): HorizontalLayout {
+                        spacing: 6px;
+                        Button { text: @tr("Main"); primary: root.editor-tab == 0; clicked => { root.editor-tab = 0; } }
+                        Button { text: @tr("Addresses and WoL"); primary: root.editor-tab == 1; clicked => { root.editor-tab = 1; } }
+                        Button { text: @tr("Accounts"); primary: root.editor-tab == 2; clicked => { root.editor-tab = 2; } }
+                        Button { text: @tr("Connection profiles"); primary: root.editor-tab == 3; clicked => { root.editor-tab = 3; } }
+                    }
+                    if !root.wake-open && (root.dialog-kind == 1 || root.dialog-kind == 2): HorizontalLayout {
+                        spacing: 6px;
+                        Button { text: @tr("Main"); primary: root.editor-tab == 0; clicked => { root.editor-tab = 0; } }
+                        Button { text: @tr("Wake methods"); primary: root.editor-tab == 1; clicked => { root.editor-tab = 1; } }
+                        Button { text: @tr("Additional"); primary: root.editor-tab == 2; clicked => { root.editor-tab = 2; } }
+                    }
+                    ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            alignment: start;
+                            padding: 2px;
+                            padding-right: 22px;
+                            padding-bottom: 12px;
+                            spacing: 10px;
+                            if root.dialog-kind == 1 || root.dialog-kind == 2 || root.dialog-kind == 6 || root.dialog-kind == 7: Text { text: @tr("Apply updates the working configuration. Save writes it to disk."); color: AppTheme.accent; wrap: word-wrap; }
+                            if !root.wake-open && !root.profile-open && !root.account-open && !root.profile-create-open && ((root.dialog-kind < 4 && (root.dialog-kind == 3 || root.editor-tab == 0)) || (root.dialog-kind >= 6 && root.dialog-kind <= 8 && (root.dialog-kind == 8 || root.editor-tab == 0))): Text { text: root.dialog-kind >= 6 ? @tr("Computer name") : @tr("Network name"); color: root.editor-invalid-field == 1 ? AppTheme.error : AppTheme.ink; }
+                            editor-name-field := EditorField {
+                                visible: !root.wake-open && !root.profile-open && !root.account-open && !root.profile-create-open && ((root.dialog-kind < 4 && (root.dialog-kind == 3 || root.editor-tab == 0)) || (root.dialog-kind >= 6 && root.dialog-kind <= 8 && (root.dialog-kind == 8 || root.editor-tab == 0)));
+                                text <=> root.editor-name; accessible-label: root.dialog-kind >= 6 ? @tr("Computer name") : @tr("Network name");
+                            }
+                            if !root.profile-open && !root.account-open && !root.profile-create-open && root.dialog-kind >= 6 && root.dialog-kind <= 8 && (root.dialog-kind == 8 || root.editor-tab == 0): VerticalLayout {
+                                spacing: 10px;
+                                Text { text: @tr("Network"); color: AppTheme.ink; }
+                                if root.computer-networks.length == 0: Text { text: @tr("Create a network before adding a computer."); color: AppTheme.muted; wrap: word-wrap; }
+                                if root.computer-networks.length > 0: EditorChoice { model: root.computer-networks; current-index <=> root.computer-network-index; accessible-label: @tr("Computer network"); }
+                            }
+                            if !root.profile-open && !root.account-open && !root.profile-create-open && (root.dialog-kind == 6 || root.dialog-kind == 7) && root.editor-tab == 0: VerticalLayout {
+                                spacing: 10px;
+                                Text { text: @tr("Operating system"); color: AppTheme.ink; }
+                                EditorChoice { model: ["Windows", "Linux", "macOS", @tr("Other OS")]; current-index <=> root.computer-os; accessible-label: @tr("Operating system"); }
+                                CheckBox { text: @tr("Favorite"); checked <=> root.computer-favorite; }
+                                Text { text: @tr("Notes"); color: AppTheme.ink; }
+                                EditorText { text <=> root.computer-notes;  accessible-label: @tr("Notes"); }
+                            }
+                            if !root.profile-open && !root.account-open && !root.profile-create-open && (root.dialog-kind == 6 || root.dialog-kind == 7) && root.editor-tab == 1: VerticalLayout {
+                                spacing: 10px;
+                                Text { text: @tr("MAC address (optional; one per computer)"); color: root.editor-invalid-field == 5 ? AppTheme.error : AppTheme.ink; wrap: word-wrap; }
+                                EditorField { text <=> root.computer-mac; placeholder-text: "02:00:00:00:00:10"; accessible-label: @tr("MAC address"); }
+                                Text { text: @tr("MAC is optional for saving. Wake-on-LAN needs a MAC later."); color: AppTheme.muted; wrap: word-wrap; }
+                                Text { text: @tr("Find a Keenetic / Netcraze client by the router list. MAC is stored as identity. The current IP can be added as an address if it is not already listed."); color: AppTheme.muted; wrap: word-wrap; }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    EditorField { text <=> root.router-search; accessible-label: @tr("Search router clients"); }
+                                    Button { text: @tr("Look up router clients"); clicked => { root.lookup-router-clients(); } }
+                                    if root.router-lookup-confirm: Button { text: @tr("Confirm the lookup recipient"); clicked => { root.confirm-router-recipient(); } }
+
+                                }
+                                if root.router-lookup-status != "": Text { text: root.router-lookup-status; color: AppTheme.muted; wrap: word-wrap; }
+                                if root.router-clients.length > 0: EditorChoice { model: root.router-clients; current-index <=> root.router-client-index; accessible-label: @tr("Router client"); selected(value) => { root.router-client-changed(self.current-index); } }
+                                if root.router-clients.length > 0 && root.router-ip-offer: CheckBox { text: @tr("Also add the selected client's IP address"); checked <=> root.router-add-ip; }
+                                if root.router-clients.length > 0: Button { text: @tr("Use selected client"); clicked => { root.select-router-client(root.router-client-index); } }
+                                CheckBox { text: @tr("Allow waking this computer"); checked <=> root.computer-wake; }
+                                Text { text: @tr("Allows Lazarus to use the wake methods configured for this computer's network. It does not send a packet by itself."); color: AppTheme.muted; wrap: word-wrap; }
+                                HorizontalLayout {
+                                    SectionTitle { text: @tr("Addresses (IPv4, IPv6 or DNS)"); color: AppTheme.ink; vertical-alignment: center; }
+                                    IconButton {
+                                        glyph: @image-url("../assets/plus.svg"); tint: AppTheme.ink;
+                                        accessible-label: @tr("Add address");
+                                        Tooltip { text: @markdown("\{@tr("Add address")}"); }
+                                        clicked => { root.add-address(); }
+                                    }
+                                }
+                                Text { text: @tr("A profile uses one address from this list."); color: AppTheme.muted; wrap: word-wrap; }
+                                for address[index] in root.computer-addresses: VerticalLayout {
+                                    spacing: 4px;
+                                    HorizontalLayout {
+                                        EditorField { text <=> address.host; accessible-label: @tr("Address ") + (index + 1); edited => { root.account-windows-confirm = false; root.account-overwrite-windows = false; } }
+                                        IconButton {
+                                            glyph: @image-url("../assets/trash.svg"); tint: AppTheme.ink;
+                                            accessible-label: @tr("Remove address ") + (index + 1);
+                                            Tooltip { text: @markdown("\{@tr("Remove address ") + (index + 1)}"); }
+                                            clicked => { root.remove-address(index); }
+                                        }
+                                    }
+                                    EditorField { text <=> address.label; placeholder-text: @tr("Optional name, for example WireGuard"); accessible-label: @tr("Address name ") + (index + 1); }
+                                    if address.usage != "": Text { text: @tr("Used by: ") + address.usage; color: AppTheme.muted; wrap: word-wrap; }
+                                }
+                            }
+                            if !root.profile-open && !root.account-open && !root.profile-create-open && (root.dialog-kind == 6 || root.dialog-kind == 7) && root.editor-tab == 2: VerticalLayout {
+                                spacing: 10px;
+                                HorizontalLayout {
+                                    SectionTitle { text: @tr("Accounts"); color: AppTheme.ink; vertical-alignment: center; font-weight: 600; }
+                                    IconButton {
+                                        glyph: @image-url("../assets/plus.svg"); tint: AppTheme.ink;
+                                        accessible-label: @tr("Add account");
+                                        Tooltip { text: @markdown("\{@tr("Add account")}"); }
+                                        clicked => { root.account-action(0, -1); }
+                                    }
+                                }
+                                Text { text: @tr("Accounts belong to this computer. One account can be used by several profiles. Creating an account is optional."); color: AppTheme.muted; wrap: word-wrap; }
+                                Text { text: root.encrypted-mode ? @tr("Passwords are stored only in the encrypted configuration. Leave the mask unchanged to keep the saved password.") : @tr("Open mode does not store passwords. Lazarus will ask when connecting, or use existing Windows credentials."); color: AppTheme.muted; wrap: word-wrap; }
+                                if root.computer-accounts.length == 0: Text { text: @tr("No accounts"); color: AppTheme.muted; }
+                                for account[index] in root.computer-accounts: VerticalLayout {
+                                    spacing: 4px;
+                                    HorizontalLayout {
+                                        Text { text: account.label + (account.username != "" ? " · " + account.username : ""); color: AppTheme.ink; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
+                                        IconButton {
+                                            glyph: @image-url("../assets/pencil.svg"); tint: AppTheme.ink;
+                                            accessible-label: @tr("Edit account ") + (index + 1);
+                                            Tooltip { text: @markdown("\{@tr("Edit account ") + (index + 1)}"); }
+                                            clicked => { root.account-action(6, index); }
+                                        }
+                                        IconButton {
+                                            glyph: @image-url("../assets/copy.svg"); tint: AppTheme.ink;
+                                            accessible-label: @tr("Duplicate account ") + (index + 1);
+                                            Tooltip { text: @markdown("\{@tr("Duplicate account ") + (index + 1)}"); }
+                                            clicked => { root.account-action(1, index); }
+                                        }
+                                        IconButton {
+                                            glyph: @image-url("../assets/trash.svg"); tint: AppTheme.ink;
+                                            accessible-label: @tr("Delete account ") + (index + 1);
+                                            Tooltip { text: @markdown("\{@tr("Delete account ") + (index + 1)}"); }
+                                            clicked => { root.account-action(2, index); }
+                                        }
+                                    }
+                                    if account.usage != "": Text { text: @tr("Used by: ") + account.usage; color: AppTheme.muted; wrap: word-wrap; }
+                                    if root.account-removal == index: VerticalLayout {
+                                        Text { text: @tr("Delete this account label? Applied when you apply the computer."); color: AppTheme.ink; wrap: word-wrap; }
+                                        HorizontalLayout {
+                                            Button { text: @tr("Keep account"); clicked => { root.account-removal = -1; } }
+                                            Button { text: @tr("Confirm account deletion"); clicked => { root.account-action(3, index); } }
+                                        }
+                                    }
+                                }
+                            }
+                            if !root.profile-open && !root.account-open && !root.profile-create-open && (root.dialog-kind == 6 || root.dialog-kind == 7) && root.editor-tab == 3: VerticalLayout {
+                                spacing: 10px;
+                                HorizontalLayout {
+                                    SectionTitle { text: @tr("Connection profiles"); color: AppTheme.ink; font-weight: 600; vertical-alignment: center; }
+                                    IconButton {
+                                        glyph: @image-url("../assets/plus.svg"); tint: AppTheme.ink;
+                                        accessible-label: @tr("Add profile"); Tooltip { text: @markdown("\{@tr("Add profile")}"); }
+                                        clicked => { root.rdp-import-action(0); }
+                                    }
+                                }
+                                Text { text: @tr("Profiles are applied with the computer. Launch a profile from the computer card. Copies stay on this computer and clear the account link."); color: AppTheme.muted; wrap: word-wrap; }
+                                if root.computer-profiles.length == 0: Text { text: @tr("No profiles"); color: AppTheme.muted; }
+                                for profile in root.computer-profiles: HorizontalLayout {
+                                    Text { text: profile.name + " · " + profile.protocol + (profile.is-default ? @tr(" — default") : ""); color: AppTheme.ink; wrap: word-wrap; vertical-alignment: center; }
+                                    IconButton {
+                                        glyph: @image-url("../assets/pencil.svg"); tint: AppTheme.ink;
+                                        accessible-label: @tr("Edit profile: ") + profile.name; Tooltip { text: @markdown("\{@tr("Edit profile: ") + profile.name}"); }
+                                        clicked => { root.profile-action(1, profile.key); }
+                                    }
+                                    IconButton {
+                                        glyph: @image-url("../assets/copy.svg"); tint: AppTheme.ink;
+                                        accessible-label: @tr("Duplicate profile: ") + profile.name; Tooltip { text: @markdown("\{@tr("Duplicate profile: ") + profile.name}"); }
+                                        clicked => { root.profile-action(2, profile.key); }
+                                    }
+                                    IconButton {
+                                                    glyph: profile.is-default ? @image-url("../assets/star-filled.svg") : @image-url("../assets/star.svg"); tint: profile.is-default ? #eab308 : AppTheme.muted;
+                                        accessible-label: @tr("Make default: ") + profile.name; Tooltip { text: @markdown("\{@tr("Make default: ") + profile.name}"); }
+                                        clicked => { root.profile-action(5, profile.key); }
+                                    }
+                                    IconButton {
+                                        glyph: @image-url("../assets/trash.svg"); tint: AppTheme.ink;
+                                        accessible-label: @tr("Delete profile: ") + profile.name; Tooltip { text: @markdown("\{@tr("Delete profile: ") + profile.name}"); }
+                                        clicked => { root.profile-action(3, profile.key); }
+                                    }
+                                    if profile.protocol == "RDP": IconButton {
+                                        glyph: @image-url("../assets/save.svg"); tint: AppTheme.ink;
+                                        accessible-label: @tr("Export RDP profile: ") + profile.name; Tooltip { text: @markdown("\{@tr("Export RDP profile: ") + profile.name}"); }
+                                        clicked => { root.export-rdp-profile(profile.key); }
+                                    }
+                                }
+                                if root.profile-removal >= 0: VerticalLayout {
+                                    Text { text: @tr("Delete this profile? If it is the default, explicitly select its replacement."); color: AppTheme.ink; wrap: word-wrap; }
+                                    if root.profile-replacement-required: EditorChoice { model: root.profile-replacements; current-index <=> root.profile-replacement; accessible-label: @tr("Replacement default profile"); }
+                                    HorizontalLayout {
+                                        Button { text: @tr("Keep profile"); clicked => { root.profile-removal = -1; } }
+                                        Button { text: @tr("Confirm profile deletion"); clicked => { root.profile-action(4, ""); } }
+                                    }
+                                }
+                            }
+                            if root.profile-create-open && (root.dialog-kind == 6 || root.dialog-kind == 7): VerticalLayout {
+                                spacing: 10px;
+                                SectionTitle { text: @tr("Add profile"); color: AppTheme.ink; font-weight: 600; }
+                                if root.rdp-import-kind == 0: VerticalLayout {
+                                    spacing: 8px;
+                                    Button { text: @tr("Configure manually"); clicked => { root.rdp-import-action(1); } }
+                                    Button { text: @tr("Import from Windows RDP history"); clicked => { root.rdp-import-action(2); } }
+                                    Button { text: @tr("Import an existing RDP file"); clicked => { root.rdp-import-action(3); } }
+                                    Text { text: @tr("Each option creates a normal editable Lazarus profile. Passwords are not imported."); color: AppTheme.muted; wrap: word-wrap; }
+                                }
+                                if root.rdp-import-kind == 2: VerticalLayout {
+                                    spacing: 8px;
+                                    Text { text: @tr("Windows history stores previously used addresses and optional user names. It does not contain full per-connection settings."); color: AppTheme.muted; wrap: word-wrap; }
+                                    if root.rdp-mru-items.length == 0: Text { text: @tr("No Windows RDP history entries were found."); color: AppTheme.muted; wrap: word-wrap; }
+                                    if root.rdp-mru-items.length > 0: EditorChoice { model: root.rdp-mru-items; current-index <=> root.rdp-mru-index; accessible-label: @tr("Windows RDP history"); selected => { root.rdp-import-needs-confirm = false; root.rdp-import-confirm = false; } }
+                                    if root.rdp-import-status != "": Text { text: root.rdp-import-status; color: AppTheme.muted; wrap: word-wrap; }
+                                    if root.rdp-import-needs-confirm: CheckBox { text: @tr("Add this address to the current computer"); checked <=> root.rdp-import-confirm; }
+                                    Button { text: @tr("Create profile from history"); clicked => { root.rdp-import-action(4); } }
+                                }
+                                if root.rdp-import-kind == 3: VerticalLayout {
+                                    spacing: 8px;
+                                    if root.rdp-import-status != "": Text { text: root.rdp-import-status; color: AppTheme.ink; wrap: word-wrap; }
+                                    if root.rdp-import-skipped != "": Text { text: @tr("Skipped or unsupported parameters: ") + root.rdp-import-skipped; color: AppTheme.muted; wrap: word-wrap; }
+                                    if root.rdp-import-needs-confirm: CheckBox { text: @tr("Add this address to the current computer"); checked <=> root.rdp-import-confirm; }
+                                    Button { text: @tr("Choose RDP file"); clicked => { root.rdp-import-action(3); } }
+                                    Button { text: @tr("Create profile from RDP file"); clicked => { root.rdp-import-action(5); } }
+                                }
+                            }
+                            if root.account-open && (root.dialog-kind == 6 || root.dialog-kind == 7): VerticalLayout {
+                                spacing: 10px;
+                                SectionTitle { text: @tr("Account"); color: AppTheme.ink; font-weight: 600; }
+                                Text { text: @tr("Account label"); color: AppTheme.ink; }
+                                account-label-field := EditorField { text <=> root.account-label; accessible-label: @tr("Account label"); init => { self.focus(); } }
+                                Text { text: @tr("Username (not a password)"); color: AppTheme.ink; }
+                                EditorField { text <=> root.account-username; accessible-label: @tr("Username (not a password)"); edited => { root.account-windows-confirm = false; root.account-overwrite-windows = false; } }
+                                Text { text: @tr("Domain"); color: AppTheme.ink; }
+                                EditorField { text <=> root.account-domain; accessible-label: @tr("Domain"); edited => { root.account-windows-confirm = false; root.account-overwrite-windows = false; } }
+                                if root.encrypted-mode: VerticalLayout {
+                                    spacing: 4px;
+                                    LineEdit {
+                                        text <=> root.account-password;
+                                        input-type: root.account-reveal ? InputType.text : InputType.password;
+                                        placeholder-text: root.account-has-secret ? @tr("Saved password kept if unchanged") : @tr("Password");
+                                        accessible-label: @tr("Password");
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Button { text: root.account-reveal ? @tr("Hide password") : @tr("Show password"); clicked => { root.account-reveal = !root.account-reveal; } }
+                                        if root.account-has-secret: Button { text: @tr("Delete saved password"); clicked => { root.account-password = ""; root.account-password-mask = ""; root.account-has-secret = false; root.account-source = 0; } }
+                                    }
+                                }
+                                Text { text: @tr("Credential source (read-only): ") + (root.account-source == 1 ? @tr("Windows existing reference") : root.account-source == 2 ? @tr("Portable vault reference") : @tr("Ask at connection")); color: AppTheme.muted; wrap: word-wrap; }
+                                Text { text: @tr("Ask at connection: the client requests the password. Windows credentials: mstsc reuses TERMSRV entries already stored by Windows. Lazarus password: kept in the encrypted configuration and used for internal SSH and for OpenSSH, except Windows Terminal; RDP still asks unless Windows credentials exist. SSH key or agent: OpenSSH uses the key or agent and does not need a Lazarus password. External clients keep their own sign-in."); color: AppTheme.muted; wrap: word-wrap; }
+                                if root.encrypted-mode && root.account-has-secret: VerticalLayout {
+                                    spacing: 6px;
+                                    Text { text: @tr("Saving credentials to Windows creates an extra password copy outside the Lazarus encrypted container."); color: AppTheme.muted; wrap: word-wrap; }
+                                    Text { text: @tr("Windows credentials are written immediately and remain even if the Lazarus draft is later cancelled or not saved."); color: AppTheme.muted; wrap: word-wrap; }
+                                    if root.account-windows-status != "": Text { text: root.account-windows-status; color: AppTheme.ink; wrap: word-wrap; }
+                                    CheckBox { text: @tr("Replace existing Windows credentials for this computer"); checked <=> root.account-overwrite-windows; }
+                                    CheckBox { text: @tr("Confirm the listed Windows credential destinations"); checked <=> root.account-windows-confirm; }
+                                    Button { text: @tr("Save credentials to Windows"); clicked => { root.save-account-windows(); } }
+                                }
+                                if root.account-usage != "": Text { text: @tr("Used by: ") + root.account-usage; color: AppTheme.muted; wrap: word-wrap; }
+                            }
+                            if root.profile-open && (root.dialog-kind == 6 || root.dialog-kind == 7): VerticalLayout {
+                                spacing: 10px;
+                                SectionTitle { text: @tr("Connection profile"); color: AppTheme.ink; font-weight: 600; }
+                                Text { text: @tr("Profile name"); color: AppTheme.ink; }
+                                profile-name-field := EditorField { text <=> root.profile-name; accessible-label: @tr("Profile name"); init => { self.focus(); } }
+                                Text { text: @tr("Protocol"); color: AppTheme.ink; }
+                                EditorChoice { model: ["RDP", "SSH", "Web", "TailRemote", "TwinDesk"]; current-index <=> root.profile-protocol; accessible-label: @tr("Protocol"); selected => { root.profile-protocol-changed(root.profile-protocol); } }
+                                Text { text: @tr("Linked account"); color: AppTheme.ink; }
+                                EditorChoice { model: root.profile-accounts; current-index <=> root.profile-account; accessible-label: @tr("Linked account"); }
+                                if root.profile-protocol <= 1: VerticalLayout {
+                                    Text { text: @tr("Computer address"); color: AppTheme.ink; }
+                                    if root.profile-addresses.length == 0: Text { text: @tr("Add an address on the Addresses tab before using RDP or SSH."); color: AppTheme.muted; wrap: word-wrap; }
+                                    if root.profile-addresses.length > 0: EditorChoice { model: root.profile-addresses; current-index <=> root.profile-address; accessible-label: @tr("Computer address"); }
+                                    Text { text: @tr("Port"); color: AppTheme.ink; }
+                                    EditorField { text <=> root.profile-port; accessible-label: @tr("Port"); edited => { root.account-windows-confirm = false; root.account-overwrite-windows = false; } }
+                                }
+                                if root.profile-protocol == 0: VerticalLayout {
+                                    spacing: 10px;
+                                    SectionTitle { text: @tr("Display mode"); color: AppTheme.ink; }
+                                    EditorChoice { model: [@tr("Fullscreen (local resolution)"), @tr("Windowed"), @tr("All monitors"), @tr("Selected monitor labels")]; current-index <=> root.profile-display; accessible-label: @tr("Display mode"); }
+                                    if root.profile-display == 1: VerticalLayout {
+                                        CheckBox { text: @tr("Automatic maximum work area"); checked <=> root.profile-auto-size; }
+                                        if !root.profile-auto-size: HorizontalLayout {
+                                            Text { text: @tr("Width"); color: AppTheme.ink; vertical-alignment: center; }
+                                            EditorField { text <=> root.profile-width; accessible-label: @tr("Width"); }
+                                            Text { text: @tr("Height"); color: AppTheme.ink; vertical-alignment: center; }
+                                            EditorField { text <=> root.profile-height; accessible-label: @tr("Height"); }
+                                        }
+                                        CheckBox { text: @tr("Dynamic resolution preference"); checked <=> root.profile-dynamic; }
+                                    }
+                                    if root.profile-display == 3: VerticalLayout {
+                                        Text { text: @tr("Portable monitor labels, one per line (not physical indices)"); color: AppTheme.muted; wrap: word-wrap; }
+                                        EditorText { text <=> root.profile-monitors;  accessible-label: @tr("Monitor labels"); }
+                                    }
+                                    CheckBox { text: @tr("Slow link"); checked <=> root.profile-slow; }
+                                    SectionTitle { text: @tr("Redirection preferences (off by default)"); color: AppTheme.muted; wrap: word-wrap; }
+                                    CheckBox { text: @tr("Audio"); checked <=> root.profile-audio; }
+                                    CheckBox { text: @tr("Clipboard"); checked <=> root.profile-clipboard; }
+                                    CheckBox { text: @tr("Printers"); checked <=> root.profile-printers; }
+                                    CheckBox { text: @tr("Drives"); checked <=> root.profile-drives; }
+                                    CheckBox { text: @tr("Smart cards"); checked <=> root.profile-smart-cards; }
+                                    Text { text: @tr("RDP authentication"); color: AppTheme.ink; }
+                                    EditorChoice { model: [@tr("Use saved Windows credentials"), @tr("Ask for a password"), @tr("Use saved Lazarus password")]; current-index <=> root.profile-auth; accessible-label: @tr("RDP authentication"); }
+                                    Text { text: @tr("Ask for a password: mstsc prompts. Use saved Windows credentials: mstsc reuses TERMSRV entries and does not force another prompt. Use saved Lazarus password: Lazarus does not put the password in the RDP file; mstsc asks unless matching Windows credentials already exist. Server identity checks stay enabled."); color: AppTheme.muted; wrap: word-wrap; }
+                                }
+                                if root.profile-protocol == 1: VerticalLayout {
+                                    Text { text: @tr("SSH client"); color: AppTheme.ink; }
+                                    EditorChoice { model: ["OpenSSH", "Windows Terminal", @tr("PuTTY-compatible client"), "MobaXterm"]; current-index <=> root.profile-client; accessible-label: @tr("SSH client"); }
+                                    if root.profile-client == 0: Text { text: @tr("Interactive SSH keeps the normal terminal. A saved Lazarus password is sent through a local askpass channel. Keys and the SSH agent stay with OpenSSH. Host key checks stay enabled."); color: AppTheme.muted; wrap: word-wrap; }
+                                    if root.profile-client == 1: Text { text: @tr("Windows Terminal cannot receive a saved Lazarus password. SSH keys, the agent and interactive sign-in remain available."); color: AppTheme.muted; wrap: word-wrap; }
+                                    if root.profile-client > 1: Text { text: @tr("PuTTY, its clones and MobaXterm do not receive a saved Lazarus password. The client asks for sign-in and checks the host key itself."); color: AppTheme.muted; wrap: word-wrap; }
+                                }
+                                if root.profile-protocol == 2 || root.profile-protocol == 3: VerticalLayout {
+                                    Text { text: @tr("HTTP(S) URL without secrets"); color: AppTheme.ink; }
+                                    EditorField { text <=> root.profile-url; accessible-label: @tr("HTTP(S) URL without secrets"); }
+                                    Text { text: @tr("This protocol stores its own URL, not an address reference. Never put passwords or tokens in the URL."); color: AppTheme.muted; wrap: word-wrap; }
+                                }
+                                if root.profile-protocol == 3: VerticalLayout {
+                                    Text { text: @tr("TailRemote client preference"); color: AppTheme.ink; }
+                                    EditorChoice { model: [@tr("Default browser"), @tr("Selected browser (local preference)"), @tr("Browser app window"), @tr("Native viewer (unverified)")]; current-index <=> root.profile-client; accessible-label: @tr("TailRemote client preference"); }
+                                    Text { text: @tr("Browser and app launch for TailRemote is not fully verified. Native viewer arguments are not verified."); color: AppTheme.muted; wrap: word-wrap; }
+                                }
+                                if root.profile-protocol == 4: VerticalLayout {
+                                    Text { text: @tr("TwinDesk peer"); color: AppTheme.ink; }
+                                    EditorField { text <=> root.profile-peer; accessible-label: @tr("TwinDesk peer"); }
+                                    Text { text: @tr("Peer-directed launch is unverified. Only the peer label is stored; no command arguments or passwords."); color: AppTheme.muted; wrap: word-wrap; }
+                                }
+                            }
+                            if !root.wake-open && root.dialog-kind < 3 && root.editor-tab == 0: VerticalLayout {
+                                spacing: 10px;
+                                Text { text: @tr("Description"); color: AppTheme.ink; }
+                                EditorText { text <=> root.editor-description;  accessible-label: @tr("Description"); }
+                                Text { text: @tr("Subnets (CIDR, separated by whitespace)"); color: root.editor-invalid-field == 2 ? AppTheme.error : AppTheme.ink; }
+                                EditorText { text <=> root.editor-subnets; accessible-label: @tr("Subnets"); }
+                                Text { text: @tr("Example: 192.168.1.0/24. Leave empty if the subnet is unknown."); color: AppTheme.muted; wrap: word-wrap; }
+                            }
+                            if !root.wake-open && root.dialog-kind < 3 && root.editor-tab == 2: VerticalLayout {
+                                spacing: 10px;
+                                Text { text: @tr("These optional fields are stored with the network. Lazarus currently does not use them to decide locality, choose a route or send Wake-on-LAN. Empty values are valid."); color: AppTheme.muted; wrap: word-wrap; }
+                                Text { text: @tr("Locality criteria"); color: root.editor-invalid-field == 3 ? AppTheme.error : AppTheme.ink; }
+                                EditorText { text <=> root.editor-locality; accessible-label: @tr("Locality criteria"); }
+                                Text { text: @tr("Documented routes"); color: root.editor-invalid-field == 4 ? AppTheme.error : AppTheme.ink; }
+                                EditorText { text <=> root.editor-routes; accessible-label: @tr("Routes"); }
+                            }
+                            if !root.wake-open && root.dialog-kind < 3 && root.editor-tab == 1: VerticalLayout {
+                                spacing: 10px;
+                                HorizontalLayout {
+                                    SectionTitle { text: "Wake-on-LAN"; color: AppTheme.ink; font-weight: 600; vertical-alignment: center; }
+                                    IconButton {
+                                        glyph: @image-url("../assets/plus.svg"); tint: AppTheme.ink;
+                                        accessible-label: @tr("Add wake method"); Tooltip { text: @markdown("\{@tr("Add wake method")}"); }
+                                        clicked => { root.wake-action(0, -1); }
+                                    }
+                                }
+                                Text { text: @tr("Wake methods run only after an explicit user action. Local UDP needs a matching local interface; broadcast is not assumed to cross routed networks or VPN."); color: AppTheme.muted; wrap: word-wrap; }
+                                if root.wake-methods.length == 0: Text { text: @tr("No wake methods"); color: AppTheme.muted; }
+                                for method[index] in root.wake-methods: VerticalLayout {
+                                    Text { text: (index + 1) + ". " + method.name + " · " + (method.enabled ? @tr("enabled") : @tr("disabled")); color: AppTheme.ink; wrap: word-wrap; }
+                                    Text { text: method.summary; color: AppTheme.muted; wrap: word-wrap; }
+                                    HorizontalLayout {
+                                        alignment: start; spacing: 10px;
+                                        IconButton {
+                                            glyph: @image-url("../assets/pencil.svg"); tint: AppTheme.ink;
+                                            accessible-label: @tr("Edit wake method: ") + method.name;
+                                            Tooltip { text: @markdown("\{@tr("Edit wake method: ") + method.name}"); }
+                                            clicked => { root.wake-action(1, index); }
+                                        }
+                                        IconButton {
+                                            glyph: @image-url("../assets/copy.svg"); tint: AppTheme.ink;
+                                            accessible-label: @tr("Duplicate wake method: ") + method.name;
+                                            Tooltip { text: @markdown("\{@tr("Duplicate wake method: ") + method.name}"); }
+                                            clicked => { root.wake-action(2, index); }
+                                        }
+                                        IconButton {
+                                            glyph: @image-url("../assets/trash.svg"); tint: AppTheme.ink;
+                                            accessible-label: @tr("Delete wake method: ") + method.name;
+                                            Tooltip { text: @markdown("\{@tr("Delete wake method: ") + method.name}"); }
+                                            clicked => { root.wake-action(3, index); }
+                                        }
+                                        IconButton {
+                                            glyph: @image-url("../assets/power.svg"); tint: method.enabled ? AppTheme.accent : AppTheme.muted;
+                                            accessible-label: (method.enabled ? @tr("Disable method: ") : @tr("Enable method: ")) + method.name;
+                                            Tooltip { text: @markdown("\{(method.enabled ? @tr("Disable method: ") : @tr("Enable method: ")) + method.name}"); }
+                                            clicked => { root.wake-action(5, index); }
+                                        }
+                                        IconButton {
+                                            enabled: index > 0;
+                                            glyph: @image-url("../assets/up.svg"); tint: AppTheme.ink;
+                                            accessible-label: @tr("Higher priority: ") + method.name;
+                                            Tooltip { text: @markdown("\{@tr("Higher priority: ") + method.name}"); }
+                                            clicked => { root.wake-action(6, index); }
+                                        }
+                                        IconButton {
+                                            enabled: index + 1 < root.wake-methods.length;
+                                            glyph: @image-url("../assets/down.svg"); tint: AppTheme.ink;
+                                            accessible-label: @tr("Lower priority: ") + method.name;
+                                            Tooltip { text: @markdown("\{@tr("Lower priority: ") + method.name}"); }
+                                            clicked => { root.wake-action(7, index); }
+                                        }
+                                    }
+                                    if root.wake-removal == index: HorizontalLayout {
+                                        Button { text: @tr("Keep wake method"); clicked => { root.wake-removal = -1; } }
+                                        Button { text: @tr("Confirm wake method deletion"); clicked => { root.wake-action(4, index); } }
+                                    }
+                                }
+                            }
+                            if root.wake-open && root.dialog-kind < 3: VerticalLayout {
+                                spacing: 10px;
+                                Text { text: @tr("Wake method name"); color: AppTheme.ink; }
+                                wake-name-field := EditorField { text <=> root.wake-name; accessible-label: @tr("Wake method name"); init => { self.focus(); } }
+                                CheckBox { text: @tr("Method enabled"); checked <=> root.wake-enabled; }
+                                Text { text: @tr("Wake method type"); color: AppTheme.ink; }
+                                EditorChoice { model: [@tr("Local UDP Magic Packet"), @tr("Keenetic / Netcraze"), @tr("Linux SSH relay")]; current-index <=> root.wake-kind; accessible-label: @tr("Wake method type"); selected(index) => { if index == 0 { root.wake-port = "9"; root.wake-auto-broadcast = true; } else { root.wake-port = "22"; root.wake-udp-port = "9"; root.wake-auto-broadcast = true; } } }
+                                if root.wake-kind != 0: VerticalLayout {
+                                    spacing: 10px;
+                                    Text { text: @tr("Relay address (IP or DNS)"); color: AppTheme.ink; }
+                                    EditorField { text <=> root.wake-host; placeholder-text: root.wake-kind == 1 ? "router.example" : "relay.example"; accessible-label: @tr("Relay address (IP or DNS)"); }
+                                    Text { text: @tr("SSH port"); color: AppTheme.ink; }
+                                    EditorField { text <=> root.wake-port; placeholder-text: "22"; accessible-label: @tr("SSH port"); }
+                                }
+                                if root.wake-kind == 0: VerticalLayout {
+                                    spacing: 10px;
+                                    Text { text: @tr("UDP port"); color: AppTheme.ink; }
+                                    EditorField { text <=> root.wake-port; placeholder-text: "9"; accessible-label: @tr("UDP port"); }
+                                }
+                                if root.wake-kind == 1: VerticalLayout {
+                                    Text { text: @tr("Router transport"); color: AppTheme.ink; }
+                                    EditorChoice { model: ["SSH", "HTTPS"]; current-index <=> root.wake-transport; accessible-label: @tr("Router transport"); }
+                                }
+                                if root.wake-kind != 0: VerticalLayout {
+                                    Text { text: @tr("Login (not a password)"); color: AppTheme.ink; }
+                                    EditorField { text <=> root.wake-login; placeholder-text: "admin"; accessible-label: @tr("Login (not a password)"); }
+                                    if root.encrypted-mode: VerticalLayout {
+                                        spacing: 4px;
+                                        LineEdit {
+                                            text <=> root.wake-password;
+                                            input-type: root.wake-password-reveal ? InputType.text : InputType.password;
+                                            placeholder-text: root.wake-has-secret ? @tr("Saved password kept if unchanged") : @tr("Password");
+                                            accessible-label: @tr("Wake method password");
+                                        }
+                                        HorizontalLayout {
+                                            spacing: 8px;
+                                            Button { text: root.wake-password-reveal ? @tr("Hide password") : @tr("Show password"); clicked => { root.wake-password-reveal = !root.wake-password-reveal; } }
+                                            if root.wake-has-secret: Button { text: @tr("Delete saved password"); clicked => { root.wake-password = ""; root.wake-password-mask = ""; root.wake-has-secret = false; } }
+                                        }
+                                    }
+                                }
+                                if root.wake-kind != 1: VerticalLayout {
+                                    spacing: 10px;
+                                    CheckBox { text: @tr("Automatic broadcast"); checked <=> root.wake-auto-broadcast; }
+                                    if root.wake-kind == 2: VerticalLayout {
+                                        Text { text: @tr("UDP port"); color: AppTheme.ink; }
+                                        EditorField { text <=> root.wake-udp-port; placeholder-text: "9"; accessible-label: @tr("Relay UDP port"); }
+                                    }
+                                    if !root.wake-auto-broadcast: VerticalLayout {
+                                        Text { text: @tr("Manual broadcast IPv4"); color: AppTheme.ink; }
+                                        EditorField { text <=> root.wake-broadcast; placeholder-text: "192.168.1.255"; accessible-label: @tr("Manual broadcast IPv4"); }
+                                    }
+                                }
+                                Text { text: @tr("Applicability"); color: AppTheme.ink; }
+                                EditorChoice { model: [@tr("Local"), @tr("Remote"), @tr("Local and remote")]; current-index <=> root.wake-applicability; accessible-label: @tr("Applicability"); }
+                                Text { text: @tr("Local methods need a matching local interface. Remote methods use the configured relay. This choice does not send a packet."); color: AppTheme.muted; wrap: word-wrap; }
+                                Text { text: @tr("Timeout (seconds)"); color: AppTheme.ink; }
+                                EditorField { text <=> root.wake-timeout; accessible-label: @tr("Timeout (seconds)"); }
+                                Text { text: root.wake-kind == 0 ? @tr("Automatic mode uses the IPv4 address and mask of a matching local Windows interface. Manual broadcast is optional. UDP port defaults to 9.") : root.wake-kind == 2 ? @tr("Automatic mode reads the relay IPv4 interfaces over SSH and chooses the subnet that contains the target computer. If several interfaces match, set a manual broadcast.") : @tr("SSH port defaults to 22. Use the router address and a non-secret login. MAC can be typed or taken from the router client list."); color: AppTheme.muted; wrap: word-wrap; }
+                                if root.wake-kind != 0: Text { text: @tr("Credential source (read-only): ") + (root.wake-source == 1 ? @tr("Windows existing reference") : root.wake-source == 2 ? @tr("Portable vault reference") : @tr("Ask at connection")); color: AppTheme.muted; wrap: word-wrap; }
+                                Text { text: root.encrypted-mode ? @tr("Wake credentials belong to this network method. Passwords stay in the encrypted configuration.") : @tr("Open mode does not store wake passwords. SSH will ask interactively."); color: AppTheme.muted; wrap: word-wrap; }
+                                if root.wake-kind != 0: Text { text: @tr("Internal SSH operations use the saved Lazarus password only after the host key is trusted. The first key must be confirmed. A changed key blocks the operation."); color: AppTheme.muted; wrap: word-wrap; }
+                            }
+                            if root.dialog-kind == 3 || root.dialog-kind == 4 || root.dialog-kind == 8 || root.dialog-kind == 9: Text { text: root.editor-summary; color: AppTheme.ink; wrap: word-wrap; }
+                            if root.dialog-kind == 8: Text { text: @tr("Will copy: computer fields, all listed addresses, account labels and profiles, including the default profile. All IDs will be new; internal links will be remapped. Network wake methods are not copied."); color: AppTheme.ink; wrap: word-wrap; }
+                            if root.dialog-kind == 8: Text { text: @tr("Credential references are cleared to Ask. Originals remain unchanged. Check copied targets before future use."); color: AppTheme.muted; wrap: word-wrap; }
+                            if root.dialog-kind == 9: Text { text: @tr("Delete this computer and all listed addresses, account labels and connection profiles? The network and its wake methods will remain. This cannot be undone."); color: AppTheme.ink; wrap: word-wrap; }
+                            if root.dialog-kind == 3: VerticalLayout {
+                                spacing: 10px;
+                                CheckBox { text: @tr("Include computers and their profiles"); checked <=> root.editor-include-computers; }
+                                Text { text: root.editor-include-computers ? @tr("Will copy: network, wake methods, all listed computers, addresses, account labels and profiles. All IDs will be new.") : @tr("Will copy: network settings and wake methods only. Computers and profiles will not be copied."); color: AppTheme.ink; wrap: word-wrap; }
+                                Text { text: @tr("Credential references are cleared to Ask. Originals remain unchanged. Check copied targets before future use."); color: AppTheme.muted; wrap: word-wrap; }
+                            }
+                            if root.dialog-kind == 4: Text { text: @tr("Delete this network and its wake methods? Networks containing computers cannot be deleted. No cascade deletion is performed."); color: AppTheme.ink; wrap: word-wrap; }
+                            if root.dialog-kind == 5: Text { text: @tr("The working configuration has unsaved changes. Save writes a new revision. Don't save discards the working changes."); color: AppTheme.ink; wrap: word-wrap; }
+                            if root.dialog-kind == 11: VerticalLayout {
+                                spacing: 10px;
+                                Text { text: root.conflict-field-mode ? @tr("Independent changes were merged. Resolve each remaining field. Passwords are not shown. Save writes the merged revision.") : @tr("Different computers changed the configuration independently. Both versions were kept. Choose which version to continue from. The other file will not be deleted."); color: AppTheme.ink; wrap: word-wrap; }
+                                if root.conflict-integrity-mode: Text { text: @tr("This integrity conflict can be resolved only by accepting one complete revision. The working catalog will be replaced. Original revision files stay on disk."); color: AppTheme.ink; wrap: word-wrap; }
+                                ComboBox {
+                                    model: root.conflict-choices;
+                                    current-index <=> root.conflict-index;
+                                    accessible-label: @tr("Conflicting version");
+                                }
+                                if root.conflict-field-mode: EditorChoice {
+                                    model: [@tr("Use left value"), @tr("Use right value"), @tr("Keep both"), @tr("Accept deletion"), @tr("Keep changed object")];
+                                    current-index <=> root.conflict-action;
+                                    accessible-label: @tr("Conflict resolution");
+                                }
+                            }
+                            if root.dialog-kind == 12: VerticalLayout {
+                                spacing: 10px;
+                                Text { text: @tr("The first SSH connection needs an explicit fingerprint confirmation. Lazarus will not send a saved password before that."); color: AppTheme.ink; wrap: word-wrap; }
+                                Text { text: root.host-key-fingerprint; color: AppTheme.ink; wrap: word-wrap; }
+                            }
+                            if root.dialog-kind == 13: VerticalLayout {
+                                spacing: 10px;
+                                Text { text: @tr("Unconfirmed files were found in the configuration folder. They were not deleted. Move them aside before saving."); color: AppTheme.ink; wrap: word-wrap; }
+                                Text { text: root.foreign-file-list; color: AppTheme.ink; wrap: word-wrap; }
+                                Text { text: @tr("If a destination name is already used, Lazarus keeps the earlier quarantined file and writes the new file under a unique name."); color: AppTheme.muted; wrap: word-wrap; }
+                            }
+                            if root.dialog-kind == 14: VerticalLayout {
+                                spacing: 10px;
+                                Text { text: @tr("A saved password is used only after the recipient is confirmed explicitly. Changes to the address, login or credentials require confirmation again."); color: AppTheme.ink; wrap: word-wrap; }
+                                Text { text: root.recipient-review-list; color: AppTheme.ink; wrap: word-wrap; }
+                            }
+                            Rectangle { vertical-stretch: 1; }
+                        }
+                    }
+                    if root.editor-error != "" && root.dialog-kind != 5: Rectangle {
+                        background: AppTheme.dark ? #482734 : #fff0f2; border-radius: 6px;
+                        VerticalLayout {
+                            padding: 10px;
+                            Text { text: root.editor-error; color: AppTheme.error; wrap: word-wrap; }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px; alignment: end;
+                        cancel-dialog-button := Button { height: 36px; text: root.wake-open && root.dialog-kind != 5 ? @tr("Back to network") : (root.profile-open || root.account-open || root.profile-create-open) && root.dialog-kind != 5 ? @tr("Back to computer") : @tr("Cancel"); clicked => { if root.wake-open && root.dialog-kind != 5 { root.wake-open = false; } else if root.profile-open && root.dialog-kind != 5 { root.profile-open = false; } else if root.account-open && root.dialog-kind != 5 { root.account-open = false; } else if root.profile-create-open && root.dialog-kind != 5 { root.profile-create-open = false; } else { root.cancel-dialog(); } } }
+                        if root.dialog-kind == 5: Button { height: 36px; text: @tr("Don't save"); clicked => { root.discard-and-exit(); } }
+                        Button {
+                            height: 36px;
+                            primary: root.dialog-kind != 4 && root.dialog-kind != 9;
+                            visible: root.dialog-kind != 10;
+                            text: root.dialog-kind == 14 ? @tr("Confirm recipient") : root.dialog-kind == 13 ? @tr("Move unconfirmed files aside") : root.dialog-kind == 12 ? @tr("Trust this host key") : root.dialog-kind == 11 ? (root.conflict-field-mode ? @tr("Apply resolution") : @tr("Use selected version")) : root.dialog-kind == 5 ? @tr("Save") : root.wake-open || root.profile-open || root.account-open || root.profile-create-open || root.dialog-kind == 1 || root.dialog-kind == 2 || root.dialog-kind == 6 || root.dialog-kind == 7 ? (root.apply-saves ? @tr("Apply and save") : @tr("Apply")) : root.dialog-kind == 4 || root.dialog-kind == 9 ? @tr("Delete") : root.dialog-kind == 3 || root.dialog-kind == 8 ? (root.apply-saves ? @tr("Duplicate and save") : @tr("Duplicate")) : @tr("Apply");
+                            clicked => { if root.dialog-kind == 14 { root.confirm-recipient(); } else if root.dialog-kind == 13 { root.quarantine-foreign-files(); } else if root.dialog-kind == 12 { root.confirm-host-key(); } else if root.dialog-kind == 11 { root.resolve-conflict(); } else if root.dialog-kind == 5 { root.save-and-exit(); } else if root.wake-open { root.commit-wake(); } else if root.profile-open { root.commit-profile(); } else if root.account-open { root.commit-account(); } else if root.profile-create-open { root.rdp-import-action(root.rdp-import-kind == 2 ? 4 : root.rdp-import-kind == 3 ? 5 : 1); } else if root.dialog-kind >= 6 { root.commit-computer(); } else { root.commit-network(); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // Created on open, so the first field receives focus every time.
+    if root.crypto-dialog > 0: CryptoDialog {
+        width: 100%; height: 100%;
+        crypto-dialog <=> root.crypto-dialog;
+        master-password <=> root.master-password;
+        master-password-confirm <=> root.master-password-confirm;
+        master-password-current <=> root.master-password-current;
+        editor-error: root.editor-error;
+        busy: root.crypto-busy;
+        busy-text: root.crypto-status;
+        unlock-configuration => { root.unlock-configuration(); }
+        enable-encryption => { root.enable-encryption(); }
+        change-master-password => { root.change-master-password(); }
+        disable-encryption => { root.disable-encryption(); }
+    }
+}

@@ -1,0 +1,625 @@
+Local UDP Magic Packet	Локальный UDP Magic Packet
+Keenetic / Netcraze	Keenetic / Netcraze
+Linux SSH relay	Через Linux-сервер (SSH)
+Local and remote	Локально и удалённо
+MAC required for wake	Для пробуждения нужен MAC
+No enabled network wake methods	Нет включённых способов пробуждения сети
+Add wake method	Добавить способ пробуждения
+No wake methods	Нет способов пробуждения
+Edit wake method: 	Редактировать способ: 
+Duplicate wake method: 	Дублировать способ: 
+Delete wake method: 	Удалить способ: 
+Toggle wake method: 	Переключить способ: 
+Higher priority: 	Выше приоритет: 
+Lower priority: 	Ниже приоритет: 
+Keep wake method	Оставить способ
+Confirm wake method deletion	Подтвердить удаление способа
+Wake method name	Имя способа пробуждения
+Method enabled	Способ включён
+Wake method type	Тип способа пробуждения
+Destination IPv4 / local broadcast	IPv4 назначения / локальный broadcast
+Relay address (IP or DNS)	Адрес посредника (IP или DNS)
+Router transport	Транспорт роутера
+Applicability (declaration only)	Применимость (только настройка)
+Timeout (seconds)	Тайм-аут (секунды)
+Back to network	Назад к сети
+Apply wake method to draft	Применить способ к черновику
+Invalid wake settings: name required; use IPv4 for UDP, IP/DNS for relay, port 1..65535 and timeout 1..3600 seconds.	Неверные настройки пробуждения: нужны имя, IPv4 для UDP, IP/DNS для посредника, порт 1..65535 и тайм-аут 1..3600 секунд.
+Configuration only. Direct UDP requires the destination local network; broadcast is not assumed to cross networks. Remote networks need a relay. Future fallback follows priority, top first; nothing is executed now.	Только конфигурация. Прямой UDP требует доступа к локальной сети назначения; broadcast между сетями не предполагается. Удалённым сетям нужен посредник. Будущий перебор — по приоритету сверху вниз; сейчас ничего не выполняется.
+UDP destination and broadcast are one IPv4 field in core. Port is the UDP destination port. Local applicability is recommended; other declarations do not enable routed broadcast.	Назначение UDP и broadcast — одно поле IPv4 в core. Порт — порт назначения UDP. Рекомендуется локальная применимость; другие настройки не включают broadcast между сетями.
+Relay endpoint only; router API/CLI and Linux commands are unverified. Core has no separate relay broadcast or login field. No commands or authentication are performed.	Только адрес посредника; API/CLI роутера и команды Linux не проверены. В core нет отдельных полей broadcast посредника и логина. Команды и аутентификация не выполняются.
+Credentials belong to this network method, never the target computer. Do not enter passwords or private keys. Secret storage is deferred. Existing opaque sources are preserved; duplicates use Ask. UDP needs no credentials.	Учётные данные принадлежат способу этой сети, а не целевому компьютеру. Не вводите пароли и приватные ключи. Хранение секретов отложено. Существующие непрозрачные ссылки сохраняются; копии используют запрос. UDP не требует учётных данных.
+Wake uses this computer's MAC and its network methods. Missing MAC or enabled methods is reported in cards and details; incomplete configuration may be saved.	Пробуждение использует MAC этого компьютера и способы его сети. Отсутствие MAC или включённых способов показано в карточках и сведениях; неполную конфигурацию можно сохранить.
+Connection profiles	Профили подключения
+Add profile	Добавить профиль
+Profiles are applied with the computer. Copies stay on this computer and clear the account link. No connections are launched.	Профили применяются вместе с компьютером. Копии остаются на этом компьютере без привязки учётной записи. Подключения не запускаются.
+No profiles	Нет профилей
+Edit profile: 	Редактировать профиль: 
+Duplicate profile: 	Дублировать профиль: 
+Make default: 	Назначить по умолчанию: 
+Delete profile: 	Удалить профиль: 
+Delete this profile? If it is the default, explicitly select its replacement.	Удалить этот профиль? Если он назначен по умолчанию, явно выберите замену.
+Replacement default profile	Новый профиль по умолчанию
+Keep profile	Оставить профиль
+Confirm profile deletion	Подтвердить удаление профиля
+Connection profile	Профиль подключения
+Profile name	Название профиля
+Protocol	Протокол
+Linked account	Привязанная учётная запись
+No linked account	Без привязанной учётной записи
+Computer address	Адрес компьютера
+Port	Порт
+Display mode	Режим экрана
+Fullscreen (local resolution)	Полноэкранный (локальное разрешение)
+Windowed	Оконный
+All monitors	Все мониторы
+Selected monitor labels	Выбранные метки мониторов
+Automatic maximum work area	Автоматический максимальный размер рабочей области
+Width	Ширина
+Height	Высота
+Dynamic resolution preference	Предпочитать динамическое разрешение
+Portable monitor labels, one per line (not physical indices)	Переносимые метки мониторов, по одной в строке (не физические индексы)
+Monitor labels	Метки мониторов
+Slow link	Медленный канал
+Redirection preferences (off by default)	Перенаправления (по умолчанию выключены)
+Audio	Звук
+Clipboard	Буфер обмена
+Printers	Принтеры
+Drives	Диски
+Smart cards	Смарт-карты
+SSH client	Клиент SSH
+HTTP(S) URL without secrets	HTTP(S) URL без секретов
+This protocol stores its own URL, not an address reference. Never put passwords or tokens in the URL.	Этот протокол хранит собственный URL, а не ссылку на адрес. Не вводите пароли или токены в URL.
+TailRemote client preference	Предпочитаемый клиент TailRemote
+Default browser	Браузер по умолчанию
+Selected browser (local preference)	Выбранный браузер (локальная настройка)
+Browser app window	Окно приложения браузера
+Native viewer (unverified)	Нативный клиент (не проверен)
+Configuration only. Browser/app integration and native viewer arguments are not verified; no launch or authentication is implemented.	Только конфигурация. Интеграция браузера/приложения и аргументы нативного клиента не проверены; запуск и авторизация не реализованы.
+TwinDesk peer	Узел TwinDesk
+Peer-directed launch is unverified. Only the peer label is stored; no command arguments or passwords.	Запуск с выбором узла не проверен. Хранится только метка узла, без аргументов команд и паролей.
+Back to computer	Назад к компьютеру
+Apply profile to draft	Применить профиль к черновику
+Invalid profile settings: check the port, window size, monitor labels and required selections.	Неверные настройки профиля: проверьте порт, размеры окна, метки мониторов и обязательные поля выбора.
+Invalid web URL: use HTTP(S) without user information or secrets.	Неверный веб-адрес: используйте HTTP(S) без данных пользователя и секретов.
+Accounts	Учётные записи
+Add account	Добавить учётную запись
+No accounts	Нет учётных записей
+Account label 	Метка учётной записи 
+Edit account 	Редактировать учётную запись 
+Duplicate account 	Дублировать учётную запись 
+Delete account 	Удалить учётную запись 
+Credential source (read-only): 	Источник учётных данных (только чтение): 
+Windows existing reference	Существующая ссылка Windows
+Portable vault reference	Ссылка на переносимое хранилище
+Ask at connection	Запрашивать при подключении
+Non-secret labels only, owned by this computer. Do not enter real passwords. Secret storage and use are not implemented. Copies use Ask; existing sources are preserved.	Только несекретные метки этого компьютера. Не вводите настоящие пароли. Хранение и использование секретов не реализованы. У копий — режим запроса; существующие источники сохраняются.
+Delete this account label? Applied only when the computer is saved.	Удалить эту метку учётной записи? Изменение применяется только при сохранении компьютера.
+Keep account	Оставить учётную запись
+Confirm account deletion	Подтвердить удаление учётной записи
+Account is used by profiles; removal is blocked:	Учётная запись используется профилями; удаление запрещено:
+# English source<TAB>Russian; use \n for line breaks. Shared by Slint and Rust.
+Add computer	Добавить компьютер
+Error	Ошибка
+Network	Сеть
+Edit computer	Редактировать компьютер
+Duplicate computer	Дублировать компьютер
+Delete computer	Удалить компьютер
+Edit computer: 	Редактировать компьютер: 
+Duplicate computer: 	Дублировать компьютер: 
+Delete computer: 	Удалить компьютер: 
+Add favorite: 	В избранное: 
+Remove favorite: 	Убрать из избранного: 
+Computer name	Название компьютера
+Computer network	Сеть компьютера
+Operating system	Операционная система
+Favorite	Избранное
+Notes	Заметки
+MAC address (optional; one per computer)	MAC-адрес (необязательно; один на компьютер)
+MAC address	MAC-адрес
+WoL enabled in configuration only	WoL разрешён только в конфигурации
+Addresses (IPv4, IPv6 or DNS)	Адреса (IPv4, IPv6 или DNS)
+Add address	Добавить адрес
+Address 	Адрес 
+Remove address 	Удалить адрес 
+Address purpose 	Назначение адреса 
+Purpose label 	Метка назначения 
+Preferred	Предпочтительный
+Local	Локальный
+Remote	Удалённый
+Other purpose	Другое назначение
+Used by: 	Используется: 
+Used addresses keep their IDs. Changing a host requires recipient review again; removal is blocked while profiles reference it. Profiles and accounts are preserved.	ID существующих адресов сохраняются. Изменение адреса сбрасывает подтверждение получателя; удаление запрещено, пока есть ссылки профилей. Профили и учётные записи сохраняются.
+Will copy: computer fields, all listed addresses, account labels and profiles, including the default profile. All IDs will be new; internal links will be remapped. Network wake methods are not copied.	Будут скопированы: поля компьютера, все перечисленные адреса, метки учётных записей и профили, включая профиль по умолчанию. Все ID будут новыми; внутренние ссылки будут переназначены. Методы пробуждения сети не копируются.
+Delete this computer and all listed addresses, account labels and connection profiles? The network and its wake methods will remain. This cannot be undone.	Удалить компьютер и все перечисленные адреса, метки учётных записей и профили подключения? Сеть и её методы пробуждения останутся. Отменить удаление нельзя.
+Invalid address: enter IPv4, IPv6 or DNS without a port.	Неверный адрес: введите IPv4, IPv6 или DNS без порта.
+Invalid MAC address: use six hexadecimal octets.	Неверный MAC-адрес: укажите шесть шестнадцатеричных октетов.
+A referenced address cannot be removed. Keep it until its profiles can be explicitly reassigned.	Нельзя удалить используемый адрес. Сохраните его до явного переназначения профилей.
+Address is used by profiles; removal is blocked:	Адрес используется профилями; удаление запрещено:
+Create a network before adding a computer.	Перед добавлением компьютера создайте сеть.
+addresses	адресов
+account labels	меток учётных записей
+Native portable remote connection and Wake-on-LAN manager. Network and computer management in memory; persistence and network operations are not available yet.	Нативный portable-менеджер удалённых подключений и Wake-on-LAN. Управление сетями и компьютерами в памяти; хранение и сетевые операции пока недоступны.
+No computers yet. Create a network and add a computer. Apply keeps edits in the working configuration until you save.	Компьютеров пока нет. Создайте сеть и добавьте компьютер. Применение сохраняет правки в рабочей конфигурации до записи на диск.
+WORKSPACE	РАБОЧЕЕ ПРОСТРАНСТВО
+All computers	Все компьютеры
+Favorites	Избранное
+NETWORKS	СЕТИ
+COMPUTERS	КОМПЬЮТЕРЫ
+No networks added	Сети не добавлены
+About	О программе
+Switch to light theme	Включить светлую тему
+Switch to dark theme	Включить тёмную тему
+Switch language to Russian	Переключить язык на русский
+Switch language to English	Переключить язык на английский
+Wake. Connect. Control.	Пробуждай. Подключай. Управляй.
+Your devices in one workspace	Ваши устройства — в одном рабочем пространстве
+Search: name, network, IP, DNS, notes	Поиск: имя, сеть, IP, DNS, заметки
+Search computers	Поиск компьютеров
+By name	По имени
+By network	По сети
+Favorites first	Сначала избранное
+Sort computers	Сортировка компьютеров
+Cards	Карточки
+Table	Таблица
+Reset	Сбросить
+Found: 	Найдено: 
+Computer / OS	Компьютер / ОС
+Network / Addresses	Сеть / Адреса
+Profile	Профиль
+ · Not checked	 · Проверка не выполнялась
+Details: 	Сведения: 
+Author: Vladislav Kravchenko\nCopyright © 2026 Vladislav Kravchenko	Автор: Vladislav Kravchenko\nCopyright © 2026 Vladislav Kravchenko
+Native portable remote connection and Wake-on-LAN manager. In-memory data viewer; editors, persistence and network operations are not available yet.	Нативный portable-менеджер удалённых подключений и Wake-on-LAN. Просмотр данных в памяти; редакторы, сохранение и сетевые операции пока недоступны.
+Rust · Slint 1.19.1 · Winit · Software Renderer\nSlint: Royalty-free 2.0 · Winit: Apache-2.0\nuuid, url, ipnet, aes-gcm, argon2, zeroize: MIT / Apache-2.0\nTexts and information: THIRD_PARTY_NOTICES.md, docs/licenses.\nLazarus is licensed under the MIT License. Third-party components keep their own licenses.	Rust · Slint 1.19.1 · Winit · Software Renderer\nSlint: Royalty-free 2.0 · Winit: Apache-2.0\nuuid, url, ipnet, aes-gcm, argon2, zeroize: MIT / Apache-2.0\nТексты и сведения: THIRD_PARTY_NOTICES.md, docs/licenses.\nLazarus распространяется по лицензии MIT. Сторонние компоненты сохраняют собственные лицензии.
+GitHub: origin is missing or unsupported	GitHub: origin не задан или не поддерживается
+Open GitHub repository in browser	Открыть репозиторий GitHub в браузере
+Open HTTPS link in the default browser	Открыть HTTPS-ссылку в браузере по умолчанию
+Back to computers	К компьютерам
+Details	Сведения
+Expand details	Развернуть сведения
+Collapse details	Свернуть сведения
+Close details	Закрыть сведения
+Data in memory only	Данные только в памяти
+Connections and WoL unavailable	Подключения и WoL недоступны
+Unknown	Неизвестно
+Available	Доступен
+Unavailable	Недоступен
+Waking up	Пробуждается
+Checking	Проверяется
+Not checked	Проверка не выполнялась
+Other OS	Другая ОС
+No addresses	Адреса не заданы
+No profile	Профиль не задан
+ — default	 — по умолчанию
+Profiles: 	Профили: 
+WoL in configuration: 	WoL в конфигурации: 
+Wake-on-LAN: 	Wake-on-LAN: 
+. Availability has not been checked.	. Доступность не проверялась.
+none	нет
+enabled	включён
+disabled	выключен
+Subnets: 	Подсети: 
+not specified	не заданы
+No matches. Change your search or reset filters.	Совпадений нет. Измените поисковый запрос или сбросьте фильтры.
+No favorite computers yet.	В избранном пока нет компьютеров.
+No computers in this network yet.	В этой сети пока нет компьютеров.
+Could not open the browser. The address is shown above.	Не удалось открыть браузер. Адрес можно найти выше.
+Could not start Lazarus.	Не удалось запустить Lazarus.
+Could not install the Lazarus window icon	Не удалось установить значок окна Lazarus
+Could not switch the interface language	Не удалось переключить язык интерфейса
+Add network	Добавить сеть
+Edit network	Редактировать сеть
+Duplicate network	Дублировать сеть
+Delete network	Удалить сеть
+Unsaved data	Несохранённые данные
+Network name	Имя сети
+Description	Описание
+Subnets	Подсети
+Subnets (CIDR, separated by whitespace)	Подсети (CIDR, разделённые пробелами или переносами)
+Locality criteria	Критерии локальности
+Routes	Маршруты
+Locality: one criterion per line: interface|label, on-link|CIDR or route|CIDR	Локальность: по строке на критерий: interface|имя интерфейса, on-link|CIDR или route|CIDR
+Routes: one per line: destination CIDR|gateway (optional)|label	Маршруты: по строке: CIDR назначения|шлюз (необязательно)|метка
+Wake methods (read-only; preserved on save): 	Методы WoL (только чтение; сохраняются без изменений): 
+Include computers and their profiles	Включить компьютеры и их профили
+Will copy: network, wake methods, all listed computers, addresses, account labels and profiles. All IDs will be new.	Будут скопированы: сеть, методы WoL, все перечисленные компьютеры, адреса, метки учётных записей и профили. Все ID будут новыми.
+Will copy: network settings and wake methods only. Computers and profiles will not be copied.	Будут скопированы только настройки сети и методы WoL. Компьютеры и профили не копируются.
+Credential references are cleared to Ask. Originals remain unchanged. Check copied targets before future use.	Ссылки на учётные данные сбрасываются в режим запроса. Оригиналы не изменятся. Проверьте получателей копий перед будущим использованием.
+Delete this network and its wake methods? Networks containing computers cannot be deleted. No cascade deletion is performed.	Удалить эту сеть и её методы WoL? Сети с компьютерами удалить нельзя. Каскадное удаление не выполняется.
+Cancel	Отмена
+Exit without saving	Выйти без сохранения
+Delete	Удалить
+Duplicate	Дублировать
+Apply to memory	Применить в памяти
+ — copy	 — копия
+wake methods	методов WoL
+computers	компьютеров
+profiles	профилей
+Invalid text: check required name, length and control characters.	Некорректный текст: проверьте обязательное имя, длину и управляющие символы.
+Invalid subnet: enter an IPv4 or IPv6 CIDR.	Некорректная подсеть: введите IPv4 или IPv6 CIDR.
+Invalid gateway: enter an IP address or DNS name without a port.	Некорректный шлюз: введите IP-адрес или DNS-имя без порта.
+This network contains computers. Deletion is blocked; no computers were deleted.	В сети есть компьютеры. Удаление заблокировано; компьютеры не удалены.
+The operation was rejected by core validation.	Операция отклонена проверкой core.
+Native portable remote connection and Wake-on-LAN manager. Network management in memory; computer editors, persistence and network operations are not available yet.	Нативный portable-менеджер удалённых подключений и Wake-on-LAN. Управление сетями в памяти; редакторы компьютеров, сохранение и сетевые операции пока недоступны.
+Find a Keenetic / Netcraze client by the router list. MAC is stored as identity. The current IP can be added as an address if it is not already listed.	Найдите клиента Keenetic / Netcraze в списке роутера. Идентификатором остаётся MAC. Текущий IP можно добавить как адрес, если его ещё нет в списке.
+Search router clients	Поиск клиентов роутера
+Look up router clients	Найти клиентов роутера
+Router client	Клиент роутера
+Use selected client	Взять выбранного клиента
+Also add the selected client's IP address	Также добавить IP-адрес выбранного клиента
+Show advanced network settings	Показать расширенные настройки сети
+Hide advanced network settings	Скрыть расширенные настройки сети
+Advanced locality and routes are preserved. They do not prove local Layer-2 reachability.	Расширенные критерии локальности и маршруты сохраняются. Они не доказывают локальную доступность L2.
+Login (not a password)	Логин (не пароль)
+Login and a future secret reference belong to this method. Passwords are not stored. Router HTTPS API is not a confirmed management interface; SSH CLI is documented.	Логин и будущая ссылка на секрет принадлежат этому способу. Пароли не сохраняются. HTTPS API роутера не является подтверждённым интерфейсом управления; документирован SSH CLI.
+Live router lookup uses documented SSH CLI show ip hotspot after an explicit request. It is not run automatically and does not use a changeable IP as identity.	Живой поиск на роутере использует документированный SSH CLI show ip hotspot только по явному запросу. Он не запускается автоматически и не считает изменяемый IP идентификатором.
+Could not save the configuration.	Не удалось сохранить конфигурацию.
+Could not load the configuration. The damaged file was kept aside.	Не удалось загрузить конфигурацию. Повреждённый файл сохранён отдельно.
+No saved configuration yet.	Сохранённой конфигурации пока нет.
+Locally loaded version 	Локально загружена версия 
+Conflicting configurations from different computers were kept. Choose a version.	Конфликтующие конфигурации разных компьютеров сохранены. Выберите версию.
+A temporary, damaged or conflict file was ignored. Loaded a compatible copy.	Временный, повреждённый или конфликтный файл пропущен. Загружена совместимая копия.
+Conflict kept. Selected version 	Конфликт сохранён. Выбрана версия 
+Configuration conflict	Конфликт конфигурации
+Different computers changed the configuration independently. Both versions were kept. Choose which version to continue from. The other file will not be deleted.	Разные компьютеры независимо изменили конфигурацию. Обе версии сохранены. Выберите, с какой продолжить. Другой файл не будет удалён.
+Conflicting version	Конфликтующая версия
+Use selected version	Использовать выбранную версию
+Connect	Подключиться
+Connect: 	Подключиться: 
+Username (not a password) 	Имя пользователя (не пароль) 
+Domain 	Домен 
+Saved locally	Сохранено локально
+Select a computer before connecting.	Сначала выберите компьютер.
+The computer has no default connection profile.	У компьютера нет профиля подключения по умолчанию.
+The default profile is not an RDP profile.	Профиль по умолчанию не является профилем RDP.
+The RDP profile address is missing.	В профиле RDP отсутствует адрес.
+Selected RDP monitors must be numeric IDs from mstsc /l on this computer.	Выбранные мониторы RDP должны быть числовыми ID из mstsc /l на этом компьютере.
+The Windows RDP client mstsc.exe was not found.	Клиент Windows RDP mstsc.exe не найден.
+Could not start the Windows RDP client.	Не удалось запустить клиент Windows RDP.
+Could not start the external client.	Не удалось запустить внешний клиент.
+This client mode has no confirmed launch method and stays unavailable.	Для этого режима клиента нет подтверждённого способа запуска, он остаётся недоступным.
+Set the local path to the installed client before connecting.	Перед подключением укажите локальный путь к установленному клиенту.
+The OpenSSH client ssh.exe was not found.	Клиент OpenSSH ssh.exe не найден.
+Windows Terminal wt.exe was not found.	Windows Terminal wt.exe не найден.
+The SSH username contains unsupported characters.	Имя пользователя SSH содержит недопустимые символы.
+Only HTTP(S) URLs without secrets can be opened.	Можно открывать только HTTP(S) URL без секретов.
+Connect checks the selected profile. Wake does not confirm that the computer started.	Подключение проверяет выбранный профиль. Пробуждение не подтверждает, что компьютер включился.
+Checked for the selected profile	Проверено для выбранного профиля
+Check	Проверить
+Wake and connect	Разбудить и подключить
+Cancel wait	Отменить ожидание
+The computer did not become ready before the timeout.	Компьютер не стал доступен до истечения тайм-аута.
+Wait cancelled. The client was not started.	Ожидание отменено. Клиент не запущен.
+No reply from the selected profile. This does not prove the computer is powered off.	Нет ответа от выбранного профиля. Это не доказывает, что компьютер выключен.
+Native portable remote connection and Wake-on-LAN manager. Configuration is stored locally. Unconfirmed client modes stay unavailable.	Нативный portable-менеджер удалённых подключений и Wake-on-LAN. Конфигурация хранится локально. Неподтверждённые режимы клиентов недоступны.
+Local client paths (this computer only)	Локальные пути клиентов (только этот компьютер)
+RDP client path, empty for mstsc.exe	Путь к клиенту RDP, пусто — mstsc.exe
+SSH client path, empty for OpenSSH	Путь к клиенту SSH, пусто — OpenSSH
+TwinDesk client path	Путь к клиенту TwinDesk
+Selected browser path, empty for default	Путь к выбранному браузеру, пусто — браузер по умолчанию
+Save local client paths	Сохранить локальные пути клиентов
+Wake	Разбудить
+Wake: 	Разбудить: 
+Select a computer before waking.	Сначала выберите компьютер.
+Wake-on-LAN is disabled for this computer.	Wake-on-LAN для этого компьютера выключен.
+A MAC address is required to wake this computer.	Для пробуждения этого компьютера нужен MAC-адрес.
+No enabled local UDP wake method is configured.	Нет включённого локального UDP-способа пробуждения.
+No local IPv4 interface is on the wake method subnet. Broadcast is not sent across routed networks.	Нет локального IPv4-интерфейса в подсети способа пробуждения. Broadcast не отправляется через маршрутизируемые сети.
+Could not send the Magic Packet.	Не удалось отправить Magic Packet.
+Magic Packet was sent. This does not confirm that the computer woke.	Magic Packet отправлен. Это не подтверждает, что компьютер включился.
+Router lookup needs an enabled Keenetic/Netcraze SSH method on this computer's network. HTTPS is not a confirmed management interface.	Для поиска нужен включённый SSH-способ Keenetic/Netcraze в сети этого компьютера. HTTPS не является подтверждённым интерфейсом управления.
+The wake login contains unsupported characters.	Логин способа пробуждения содержит недопустимые символы.
+Looking up router clients over documented SSH CLI show ip hotspot.	Идёт поиск клиентов роутера через документированный SSH CLI show ip hotspot.
+Select a known router client. MAC is stored; IP can be added if it is not already listed.	Выберите известного клиента роутера. Сохраняется MAC; IP можно добавить, если его ещё нет в списке.
+Could not read router clients over SSH.	Не удалось получить список клиентов роутера по SSH.
+Save	Сохранить
+Save configuration	Сохранить конфигурацию
+Apply	Применить
+Apply updates the working configuration. Save writes it to disk.	Применение обновляет рабочую конфигурацию. Сохранение записывает её на диск.
+Unsaved changes	Есть несохранённые изменения
+Saved	Сохранено
+Not saved yet	Ещё не сохранено
+Don't save	Не сохранять
+The working configuration has unsaved changes. Save writes a new revision. Don't save discards the working changes.	В рабочей конфигурации есть несохранённые изменения. Сохранение запишет новую ревизию. «Не сохранять» отменит рабочие изменения.
+More actions: 	Другие действия: 
+Connect profile: 	Подключить профиль: 
+Connect directly	Подключить напрямую
+Connect directly: 	Подключить напрямую: 
+Check: 	Проверить: 
+Edit	Изменить
+Profiles	Профили
+Allow waking this computer	Разрешить пробуждение компьютера
+Allows Lazarus to use the wake methods configured for this computer's network. It does not send a packet by itself.	Разрешает Lazarus использовать способы пробуждения, настроенные для сети этого компьютера. Само по себе это не отправляет пакет.
+MAC is optional for saving. Wake-on-LAN needs a MAC later.	MAC необязателен для сохранения. Для Wake-on-LAN он понадобится позже.
+Example: 192.168.1.0/24	Пример: 192.168.1.0/24
+Optional locality and routes. They do not prove local Layer-2 reachability. VPN is not treated as a local broadcast domain.	Необязательные критерии локальности и маршруты. Они не доказывают локальную доступность L2. VPN не считается локальным доменом broadcast.
+interface|Wi-Fi matches a named adapter. on-link|192.168.1.0/24 matches a connected subnet. route|10.0.0.0/8 is stored only; a route is not proof of local broadcast.	interface|Wi-Fi сопоставляет именованный адаптер. on-link|192.168.1.0/24 сопоставляет подключённую подсеть. route|10.0.0.0/8 только сохраняется; маршрут не доказывает локальный broadcast.
+Wake methods run only after an explicit user action. Local UDP needs a matching local interface; broadcast is not assumed to cross routed networks or VPN.	Способы пробуждения выполняются только по явному действию пользователя. Локальный UDP требует подходящий локальный интерфейс; broadcast через маршрутизируемые сети и VPN не предполагается.
+Disable method: 	Отключить способ: 
+Enable method: 	Включить способ: 
+Automatic broadcast	Автоматический broadcast
+Manual broadcast IPv4	Ручной broadcast IPv4
+UDP port	UDP-порт
+SSH port	SSH-порт
+Relay UDP port	UDP-порт посредника
+Automatic mode uses the IPv4 address and mask of a matching local Windows interface. Manual broadcast is optional. UDP port defaults to 9.	Автоматический режим использует IPv4-адрес и маску подходящего локального интерфейса Windows. Ручной broadcast необязателен. UDP-порт по умолчанию 9.
+Automatic mode reads the relay IPv4 interfaces over SSH and chooses the subnet that contains the target computer. If several interfaces match, set a manual broadcast.	Автоматический режим читает IPv4-интерфейсы посредника по SSH и выбирает подсеть целевого компьютера. Если подходит несколько интерфейсов, задайте ручной broadcast.
+SSH port defaults to 22. Use the router address and a non-secret login. MAC can be typed or taken from the router client list.	SSH-порт по умолчанию 22. Укажите адрес роутера и логин без пароля. MAC можно ввести вручную или взять из списка клиентов роутера.
+Automatic broadcast needs an IPv4 address of the target computer.	Для автоматического broadcast нужен IPv4-адрес целевого компьютера.
+Several network interfaces match the target. Set a manual broadcast instead of sending to every network.	Цели соответствуют несколько сетевых интерфейсов. Задайте ручной broadcast, пакеты во все сети не отправляются.
+Could not read IPv4 interfaces from the Linux relay. Set a manual broadcast.	Не удалось прочитать IPv4-интерфейсы Linux-посредника. Задайте ручной broadcast.
+A newer configuration arrived from another computer. Unsaved work was kept.	С другого компьютера поступила более новая конфигурация. Несохранённая работа сохранена.
+A newer or conflicting configuration arrived. Unsaved work was kept.	Поступила более новая или конфликтующая конфигурация. Несохранённая работа сохранена.
+method disabled	способ выключен
+waking is not allowed for this computer	пробуждение для этого компьютера не разрешено
+HTTPS is not a confirmed management interface	HTTPS не является подтверждённым интерфейсом управления
+available after an explicit wake action	доступен после явного действия пробуждения
+Profiles are applied with the computer. Launch a profile from the computer card. Copies stay on this computer and clear the account link.	Профили применяются вместе с компьютером. Запускайте профиль с карточки компьютера. Копии остаются на этом компьютере без привязки учётной записи.
+Delete this account label? Applied when you apply the computer.	Удалить эту метку учётной записи? Изменение применяется вместе с компьютером.
+Browser and app launch for TailRemote is not fully verified. Native viewer arguments are not verified.	Запуск TailRemote в браузере и приложении проверен не полностью. Аргументы нативного клиента не проверены.
+Applicability	Применимость
+Local methods need a matching local interface. Remote methods use the configured relay. This choice does not send a packet.	Локальные способы требуют подходящий локальный интерфейс. Удалённые способы используют настроенный посредник. Этот выбор сам пакет не отправляет.
+Storage	Хранение
+Portable folder	Переносимая папка
+Storage mode: 	Режим хранения: 
+Open configuration	Открытая конфигурация
+Shared configuration folder	Папка общей конфигурации
+Local settings folder	Папка локальных настроек
+Open configuration folder	Открыть папку конфигурации
+Copy configuration path	Копировать путь конфигурации
+Open local settings folder	Открыть папку локальных настроек
+Copy local settings path	Копировать путь локальных настроек
+Opened the configuration folder.	Папка конфигурации открыта.
+Opened the local settings folder.	Папка локальных настроек открыта.
+Could not open the folder.	Не удалось открыть папку.
+Configuration path copied.	Путь конфигурации скопирован.
+Local settings path copied.	Путь локальных настроек скопирован.
+Could not copy the path.	Не удалось скопировать путь.
+Encrypted configuration	Зашифрованная конфигурация
+A forgotten master password cannot be recovered.	Забытый мастер-пароль восстановить нельзя.
+Enable encryption	Включить шифрование
+Change master password	Сменить мастер-пароль
+Switch to open configuration	Перейти на открытую конфигурацию
+Unlock configuration	Разблокировать конфигурацию
+Create master password	Создать мастер-пароль
+Current master password	Текущий мастер-пароль
+Master password	Мастер-пароль
+Confirm master password	Подтвердите мастер-пароль
+Open mode stores networks and computers without a master password. Saved passwords are removed from the open files.	Открытый режим хранит сети и компьютеры без мастер-пароля. Сохранённые пароли удаляются из открытых файлов.
+Unlock	Разблокировать
+Switch to open	Перейти на открытый режим
+Continue	Продолжить
+Wrong master password.	Неверный мастер-пароль.
+Could not unlock the configuration.	Не удалось разблокировать конфигурацию.
+Checking the master password and loading the configuration.	Проверяется мастер-пароль и загружается конфигурация.
+The master password confirmation does not match.	Подтверждение мастер-пароля не совпадает.
+Master password must contain at least 8 characters.	Мастер-пароль должен содержать не меньше 8 символов.
+Enter the master password.	Введите мастер-пароль.
+Passwords are stored only in the encrypted configuration. Leave the mask unchanged to keep the saved password.	Пароли хранятся только в зашифрованной конфигурации. Не меняйте маску, чтобы сохранить записанный пароль.
+Open mode does not store passwords. Lazarus will ask when connecting, or use existing Windows credentials.	Открытый режим не хранит пароли. Lazarus запросит пароль при подключении или использует существующие учётные данные Windows.
+Saved password kept if unchanged	Маска сохраняет записанный пароль
+Password	Пароль
+Password 	Пароль 
+Hide password	Скрыть пароль
+Show password	Показать пароль
+Delete saved password	Удалить сохранённый пароль
+Wake method password	Пароль способа пробуждения
+Wake credentials belong to this network method. Passwords stay in the encrypted configuration.	Учётные данные пробуждения принадлежат способу этой сети. Пароли остаются в зашифрованной конфигурации.
+Open mode does not store wake passwords. SSH will ask interactively.	Открытый режим не хранит пароли пробуждения. SSH запросит пароль интерактивно.
+Saved passwords are not sent through command lines, RDP files or environment variables. SSH uses a saved password through a local askpass pipe. RDP keeps the client password prompt unless a confirmed safe method exists.	Сохранённые пароли не передаются через командную строку, RDP-файлы или переменные среды. SSH использует сохранённый пароль через локальный askpass-канал. RDP сохраняет запрос пароля клиента, пока нет подтверждённого безопасного способа.
+This address is already on the computer.	Этот адрес уже есть у компьютера.
+Settings	Настройки
+Local paths, security and availability checks	Локальные пути, безопасность и проверки доступности
+Configuration folders	Папки конфигурации
+Availability checks	Проверки доступности
+Checks test the selected profile. No reply does not prove that the computer is powered off. Wake-on-LAN is never started by a check.	Проверка тестирует выбранный профиль. Отсутствие ответа не доказывает, что компьютер выключен. Проверка никогда не запускает Wake-on-LAN.
+Availability check mode	Режим проверки доступности
+Off	Выключена
+When Lazarus starts	При запуске Lazarus
+When a network is selected	При выборе сети
+When a network is selected and periodically	При выборе сети и периодически
+When Lazarus starts, a network is selected, and periodically	При запуске Lazarus, выборе сети и периодически
+Periodic interval (seconds)	Интервал периодической проверки (секунды)
+Save availability settings	Сохранить настройки доступности
+Automatic search never overwrites a saved path and never downloads clients.	Автоматический поиск не перезаписывает сохранённый путь и не скачивает клиенты.
+Search for clients again	Искать клиенты снова
+RDP client	Клиент RDP
+OpenSSH client	Клиент OpenSSH
+Windows Terminal	Windows Terminal
+Windows Terminal path, empty for automatic detection	Путь к Windows Terminal, пусто — автоматическое определение
+TwinDesk client	Клиент TwinDesk
+TailRemote client	Клиент TailRemote
+TailRemote client path, empty if unused	Путь к клиенту TailRemote, пусто — не используется
+Selected browser	Выбранный браузер
+Browse	Обзор
+Use detected	Использовать найденный
+Save error	Ошибка сохранения
+Unsaved	Не сохранено
+Configured path is available.	Указанный путь доступен.
+Configured path was not found.	Указанный путь не найден.
+Detected automatically. The saved setting is still empty.	Найден автоматически. Сохранённая настройка пока пуста.
+Not found. Lazarus will not download or install this client.	Не найден. Lazarus не будет скачивать или устанавливать этот клиент.
+Add every IP or DNS name this computer can use. An optional name such as Local network, WireGuard, IPv6 or DNS name is only a label. A profile selects one address. Existing internal categories are preserved.	Добавьте все IP- или DNS-имена этого компьютера. Необязательное название вроде «Локальная сеть», WireGuard, IPv6 или DNS-имя — только метка. Профиль выбирает один адрес. Существующие внутренние категории сохраняются.
+Optional name, for example WireGuard	Необязательное имя, например WireGuard
+Address name 	Имя адреса 
+Account	Учётная запись
+Account label	Метка учётной записи
+Username (not a password)	Имя пользователя (не пароль)
+Domain	Домен
+Example: 192.168.1.0/24. Leave empty if the subnet is unknown.	Пример: 192.168.1.0/24. Можно оставить пустым, если подсеть неизвестна.
+These optional fields are stored with the network. Lazarus currently does not use them to decide locality, choose a route or send Wake-on-LAN. Empty values are valid.	Эти необязательные поля сохраняются вместе с сетью. Сейчас Lazarus не использует их для определения локальности, выбора маршрута или отправки Wake-on-LAN. Пустые значения допустимы.
+One criterion per line. Leave empty if unused. Examples: interface|Wi-Fi, on-link|192.168.1.0/24, route|10.0.0.0/8.	Один критерий на строку. Можно оставить пустым. Примеры: interface|Wi-Fi, on-link|192.168.1.0/24, route|10.0.0.0/8.
+Documented routes	Документированные маршруты
+One route per line: destination CIDR|gateway (optional)|label. Example: 203.0.113.0/24|192.0.2.1|Lab. Leave empty if unused.	Один маршрут на строку: CIDR назначения|шлюз (необязательно)|метка. Пример: 203.0.113.0/24|192.0.2.1|Lab. Можно оставить пустым.
+Configure manually	Настроить вручную
+Import from Windows RDP history	Импортировать из истории RDP Windows
+Import an existing RDP file	Импортировать существующий RDP-файл
+Each option creates a normal editable Lazarus profile. Passwords are not imported.	Каждый вариант создаёт обычный редактируемый профиль Lazarus. Пароли не импортируются.
+Windows history stores previously used addresses and optional user names. It does not contain full per-connection settings.	История Windows хранит ранее использованные адреса и необязательные имена пользователей. Полных настроек отдельных подключений в ней нет.
+No Windows RDP history entries were found.	Записи истории RDP Windows не найдены.
+Windows RDP history	История RDP Windows
+Add this address to the current computer	Добавить этот адрес текущему компьютеру
+Create profile from history	Создать профиль из истории
+Choose RDP file	Выбрать RDP-файл
+Create profile from RDP file	Создать профиль из RDP-файла
+Skipped or unsupported parameters: 	Пропущенные или неподдерживаемые параметры: 
+Export RDP profile: 	Экспортировать профиль RDP: 
+RDP authentication	Проверка подлинности RDP
+Use saved Windows credentials	Использовать сохранённые учётные данные Windows
+Ask for a password	Запросить пароль
+Use saved Lazarus password	Использовать сохранённый пароль Lazarus
+Saved Lazarus passwords are not sent to mstsc automatically. The Windows client still asks unless saved Windows credentials are used. Server identity checks stay enabled.	Сохранённые пароли Lazarus не передаются в mstsc автоматически. Клиент Windows запросит пароль, если не используются сохранённые учётные данные Windows. Проверки подлинности сервера остаются включёнными.
+Matching addresses of this computer are listed first.	Сначала показаны совпадающие адреса этого компьютера.
+Select a Windows RDP history entry.	Выберите запись истории RDP Windows.
+Choose an RDP file first.	Сначала выберите RDP-файл.
+The imported address is empty.	Импортированный адрес пуст.
+The address is not on this computer. Confirm adding it.	Этого адреса нет у текущего компьютера. Подтвердите его добавление.
+Could not update the computer draft.	Не удалось обновить черновик компьютера.
+Could not create the RDP profile.	Не удалось создать профиль RDP.
+The selected client MAC differs from the current value. Choose the client again to confirm.	MAC выбранного клиента отличается от текущего значения. Выберите клиента ещё раз для подтверждения.
+Independent changes were merged in the working configuration. Save to write the result.	Независимые изменения объединены в рабочей конфигурации. Сохраните, чтобы записать результат.
+A common ancestor is missing or the branches conflict. Choose a version or postpone.	Общий предок недоступен или ветки конфликтуют. Выберите версию или отложите решение.
+Network actions: 	Действия сети:
+Addresses	Адреса
+Current operation	Текущая операция
+Idle	Простой
+Checking availability	Проверка доступности
+Checking SSH host key	Проверка ключа SSH-хоста
+Sending Wake-on-LAN	Отправка Wake-on-LAN
+Waiting for readiness	Ожидание готовности
+Starting client	Запуск клиента
+Waking is turned off for this computer.	Пробуждение для этого компьютера выключено.
+Wake-on-LAN needs a MAC address.	Для Wake-on-LAN нужен MAC-адрес.
+Wake can be started with an explicit action.	Пробуждение можно запустить явным действием.
+Main	Основное
+Addresses and WoL	Адреса и WoL
+Wake methods	Пробуждение
+Additional	Дополнительно
+ — wake method	 — способ пробуждения
+ — account	 — учётная запись
+ — add profile	 — добавление профиля
+RDP profile	профиль RDP
+SSH profile	профиль SSH
+connection profile	профиль подключения
+A profile uses one address from this list.	Профиль использует один адрес из этого списка.
+General	Общие
+Storage and protection	Хранение и защита
+External clients	Внешние клиенты
+Language and theme stay in the lower part of the left panel.	Язык и тема остаются в нижней части левой панели.
+Apply writes local settings on this computer. Configuration changes still use Save.	«Применить» записывает локальные настройки этого компьютера. Изменения конфигурации по-прежнему требуют сохранения.
+Apply and save	Применить и сохранить
+Duplicate and save	Дублировать и сохранить
+Automatic save	Автоматическое сохранение
+Autosave off	Выключено
+Immediately	Сразу
+After 3 minutes	Через 3 минуты
+After 5 minutes	Через 5 минут
+After 15 minutes	Через 15 минут
+If you exit before an automatic save, Lazarus still asks what to do with unsaved changes.	Если выйти раньше автоматического сохранения, Lazarus всё равно спросит, что сделать с несохранёнными изменениями.
+Accounts belong to this computer. One account can be used by several profiles. Creating an account is optional.	Учётные записи принадлежат этому компьютеру. Одна запись может использоваться несколькими профилями. Создавать запись необязательно.
+Ask at connection: the client requests the password. Windows credentials: mstsc reuses TERMSRV entries already stored by Windows. Lazarus password: kept in the encrypted configuration and used for internal SSH and for OpenSSH, except Windows Terminal; RDP still asks unless Windows credentials exist. SSH key or agent: OpenSSH uses the key or agent and does not need a Lazarus password. External clients keep their own sign-in.	Запрос при подключении: клиент сам спрашивает пароль. Учётные данные Windows: mstsc использует уже сохранённые записи TERMSRV. Пароль Lazarus: хранится в зашифрованной конфигурации и используется для внутренних SSH-операций и OpenSSH, кроме Windows Terminal; RDP всё равно спрашивает пароль, пока нет учётных данных Windows. SSH-ключ или агент: OpenSSH использует ключ или агент без пароля Lazarus. Внешние клиенты входят своим способом.
+Saving credentials to Windows creates an extra password copy outside the Lazarus encrypted container.	Сохранение учётных данных в Windows создаёт дополнительную копию пароля вне зашифрованного контейнера Lazarus.
+Replace existing Windows credentials for this computer	Заменить существующие учётные данные Windows для этого компьютера
+Save credentials to Windows	Сохранить учётные данные в Windows
+Ask for a password: mstsc prompts. Use saved Windows credentials: mstsc reuses TERMSRV entries and does not force another prompt. Use saved Lazarus password: Lazarus does not put the password in the RDP file; mstsc asks unless matching Windows credentials already exist. Server identity checks stay enabled.	Запросить пароль: mstsc спрашивает пароль. Сохранённые учётные данные Windows: mstsc использует записи TERMSRV и не требует повторного ввода. Сохранённый пароль Lazarus: пароль не пишется в файл RDP; mstsc спрашивает пароль, пока нет подходящих учётных данных Windows. Проверки подлинности сервера остаются включёнными.
+Interactive SSH keeps the normal terminal. A saved Lazarus password is sent through a local askpass channel. Keys and the SSH agent stay with OpenSSH. Host key checks stay enabled.	Интерактивный SSH сохраняет обычный терминал. Сохранённый пароль Lazarus передаётся через локальный канал askpass. Ключи и SSH-агент остаются у OpenSSH. Проверка ключа хоста не отключается.
+Internal SSH operations use the saved Lazarus password only after the host key is trusted. The first key must be confirmed. A changed key blocks the operation.	Внутренние SSH-операции используют сохранённый пароль Lazarus только после доверия ключу хоста. Первый ключ нужно подтвердить. Изменившийся ключ блокирует операцию.
+Unlock the encrypted configuration before using a saved password.	Разблокируйте зашифрованную конфигурацию перед использованием сохранённого пароля.
+A saved Lazarus password is required for this action.	Для этого действия нужен сохранённый пароль Lazarus.
+Add a computer address before saving Windows credentials.	Добавьте адрес компьютера перед сохранением учётных данных Windows.
+Windows credentials were saved for this computer. Lazarus did not read existing Windows passwords.	Учётные данные Windows сохранены для этого компьютера. Lazarus не читал существующие пароли Windows.
+Windows already has credentials for this destination. Confirm overwrite to replace them.	В Windows уже есть учётные данные для этого адреса. Подтвердите замену, чтобы перезаписать их.
+A username is required before saving Windows credentials.	Перед сохранением учётных данных Windows нужно указать имя пользователя.
+Windows Credential Manager rejected the write.	Диспетчер учётных данных Windows отклонил запись.
+Windows credentials can be saved only on Windows.	Учётные данные Windows можно сохранить только в Windows.
+Confirm SSH host key	Подтвердите ключ SSH-хоста
+The first SSH connection needs an explicit fingerprint confirmation. Lazarus will not send a saved password before that.	Первое SSH-подключение требует явного подтверждения отпечатка. До этого Lazarus не отправит сохранённый пароль.
+Trust this host key	Доверять этому ключу хоста
+SSH host key saved. Repeat the lookup or wake operation.	Ключ SSH-хоста сохранён. Повторите поиск или пробуждение.
+SSH host key saved.	Ключ SSH-хоста сохранён.
+Independent changes were merged. Resolve each remaining field. Passwords are not shown. Save writes the merged revision.	Независимые изменения объединены. Разрешите каждое оставшееся поле. Пароли не показываются. Сохранение запишет объединённую ревизию.
+Use left value	Взять левое значение
+Use right value	Взять правое значение
+Keep both	Сохранить оба
+Accept deletion	Принять удаление
+Keep changed object	Оставить изменённый объект
+Conflict resolution	Разрешение конфликта
+Apply resolution	Применить решение
+Resolve each conflicting field. Save writes the merged revision.	Разрешите каждое конфликтующее поле. Сохранение запишет объединённую ревизию.
+Confirm the listed Windows credential destinations	Подтвердите перечисленные назначения учётных данных Windows
+Windows credentials will be written for	Учётные данные Windows будут записаны для
+The current editor draft could not be read. Windows credentials were not written.	Черновик редактора не удалось прочитать. Учётные данные Windows не записаны.
+Save or apply this account on the current computer before writing Windows credentials.	Сначала примените эту учётную запись на текущем компьютере, затем записывайте учётные данные Windows.
+Bind an RDP profile to this account and keep a current address before saving Windows credentials.	Привяжите RDP-профиль к этой учётной записи и сохраните актуальный адрес перед записью учётных данных Windows.
+This integrity conflict can be resolved only by accepting one complete revision. The working catalog will be replaced. Original revision files stay on disk.	Этот конфликт целостности можно разрешить только принятием одной полной ревизии. Рабочий каталог будет заменён. Исходные файлы ревизий останутся на диске.
+Unconfirmed configuration files	Неподтверждённые файлы конфигурации
+Unconfirmed files were found in the configuration folder. They were not deleted. Move them aside before saving.	В папке конфигурации найдены неподтверждённые файлы. Они не удалены. Перед сохранением переместите их в сторону.
+Move unconfirmed files aside	Переместить неподтверждённые файлы в сторону
+Windows Terminal cannot receive a saved Lazarus password. SSH keys, the agent and interactive sign-in remain available.	Windows Terminal не может получить сохранённый пароль Lazarus. Ключи SSH, агент и интерактивный вход остаются доступны.
+The sealed configuration is damaged. Original files and authenticated copies were kept.	Запечатанная конфигурация повреждена. Исходные файлы и аутентифицированные копии сохранены.
+Windows credentials are written immediately and remain even if the Lazarus draft is later cancelled or not saved.	Учётные данные Windows записываются сразу и остаются, даже если черновик Lazarus потом отменён или не сохранён.
+If a destination name is already used, Lazarus keeps the earlier quarantined file and writes the new file under a unique name.	Если имя назначения уже занято, Lazarus сохраняет ранее помещённый в карантин файл и записывает новый файл под уникальным именем.
+Unconfirmed files were moved to:	Неподтверждённые файлы перемещены в:
+Unconfirmed configuration files were found in the configuration folder. Unsaved work was kept.	В папке конфигурации найдены неподтверждённые файлы. Несохранённая работа сохранена.
+Unconfirmed configuration files must be moved aside before saving. Original files were kept.	Перед сохранением переместите неподтверждённые файлы в сторону. Исходные файлы сохранены.
+Another Lazarus instance is writing this folder. Unsaved work was kept.	Другой экземпляр Lazarus записывает эту папку. Несохранённая работа сохранена.
+A sealed configuration could not be authenticated. Unsaved work was kept.	Запечатанную конфигурацию не удалось подтвердить. Несохранённая работа сохранена.
+Too many configuration files were found. Extra files were not loaded. Unsaved work was kept.	Найдено слишком много файлов конфигурации. Лишние файлы не загружены. Несохранённая работа сохранена.
+The configuration folder is read-only. Unsaved work was kept.	Папка конфигурации доступна только для чтения. Несохранённая работа сохранена.
+Loaded authenticated 	Загружена аутентифицированная 
+backup copy	резервная копия
+history revision	историческая ревизия
+Revision date	Дата ревизии
+The damaged original was kept. Newer unsaved data may be missing. The recovered catalog is not written back automatically.	Повреждённый оригинал сохранён. Более свежие несохранённые данные могут отсутствовать. Восстановленный каталог не записывается обратно автоматически.
+Open folder	Открыть папку
+Copy path	Копировать путь
+New master password	Новый мастер-пароль
+Session log	Журнал сессии
+The log stays on this computer and does not store passwords.	Журнал хранится на этом компьютере и не содержит паролей.
+Session logging is turned off in Settings.	Ведение журнала выключено в настройках.
+Copy all	Копировать всё
+Copy selected	Копировать выделенное
+Clear log	Очистить журнал
+Close	Закрыть
+Connecting	Подключение
+Keep a session log	Вести журнал сессии
+The log records connection attempts and results on this computer. Passwords are not stored. Apply writes this setting.	Журнал записывает попытки подключения и их результат на этом компьютере. Пароли не сохраняются. «Применить» записывает эту настройку.
+Session log copied.	Журнал сессии скопирован.
+Could not copy the session log.	Не удалось скопировать журнал сессии.
+Selected log text copied.	Выделенный текст журнала скопирован.
+Session log cleared.	Журнал сессии очищен.
+The session log is empty.	Журнал сессии пуст.
+The client was started.	Клиент запущен.
+Cancel save	Отмена сохранения
+Saving the configuration…	Сохранение конфигурации…
+Finishing the save…	Завершение сохранения…
+Save was cancelled before writing. Unsaved work was kept.	Сохранение отменено до записи. Несохранённые изменения сохранены.
+Synchronize the Lazarus folder. It is recommended not to synchronize the local folder, so it does not create extra traffic. Exclude local/ in the synchronizer. In Syncthing: Folder → Edit → Ignore Patterns, then add local and local/**. If local/ is still copied, Lazarus keeps each computer in its own subfolder.	Синхронизируйте папку Lazarus. Папку local рекомендуется не синхронизировать, чтобы не гонять лишний трафик. Исключите local/ в синхронизаторе. В Syncthing: папка → Изменить → Ignore Patterns, затем добавьте local и local/**. Если local/ всё же копируется, Lazarus хранит данные каждого компьютера в своей подпапке.
+
+Confirm the recipient	Подтвердите получателя
+Confirm recipient	Подтвердить получателя
+Confirm the lookup recipient	Подтвердить получателя поиска
+Confirm the recipient before the lookup can use the saved password.	Подтвердите получателя, прежде чем поиск сможет использовать сохранённый пароль.
+A saved password is used only after the recipient is confirmed explicitly. Changes to the address, login or credentials require confirmation again.	Сохранённый пароль используется только после явного подтверждения получателя. Изменение адреса, логина или учётных данных требует подтверждения заново.
+The recipient could not be confirmed.	Не удалось подтвердить получателя.
+Refresh	Обновить
+Auto-reload	Автообновление
+Select log text before copying.	Сначала выделите текст журнала.
+Log refreshed.	Журнал обновлён.
+The selected SSH client was not found.	Выбранный SSH-клиент не найден.
+PuTTY-compatible client	Клиент, совместимый с PuTTY
+PuTTY, its clones and MobaXterm do not receive a saved Lazarus password. The client asks for sign-in and checks the host key itself.	PuTTY, его клоны и MobaXterm не получают сохранённый пароль Lazarus. Клиент сам запрашивает вход и проверяет ключ хоста.
+PuTTY path, empty for automatic detection	Путь к PuTTY, пусто — автоматическое определение
+KiTTY path, empty for automatic detection	Путь к KiTTY, пусто — автоматическое определение
+RuTTY path, empty for automatic detection	Путь к RuTTY, пусто — автоматическое определение
+Path to another PuTTY-compatible client	Путь к другому клиенту, совместимому с PuTTY
+MobaXterm path, empty for automatic detection	Путь к MobaXterm, пусто — автоматическое определение
+PuTTY	PuTTY
+KiTTY	KiTTY
+RuTTY	RuTTY
+MobaXterm	MobaXterm
+Add an address on the Addresses tab before using RDP or SSH.	Сначала добавьте адрес на вкладке «Адреса и WoL», затем используйте RDP или SSH.
+PuTTY, KiTTY, RuTTY or another compatible client; empty for automatic detection	PuTTY, KiTTY, RuTTY или другой совместимый клиент; пусто — автоматическое определение
+PuTTY, KiTTY, RuTTY and other compatible clients use this one path and the same command line.	PuTTY, KiTTY, RuTTY и другие совместимые клиенты используют этот один путь и одну командную строку.
+
