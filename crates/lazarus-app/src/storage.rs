@@ -134,6 +134,7 @@ pub struct Store {
     last_table: Option<bool>,
     last_local: Option<LocalSettings>,
     pub last_saved_at: Option<u64>,
+    pub last_saved_origin: Option<String>,
     pub encrypted: bool,
     pub locked: bool,
     pub secrets: Vec<SecretRecord>,
@@ -237,6 +238,7 @@ impl Store {
             last_table: None,
             last_local: None,
             last_saved_at: None,
+            last_saved_origin: None,
             encrypted: false,
             locked: false,
             secrets: Vec::new(),
@@ -366,36 +368,7 @@ impl Store {
         let universe = revision_universe(&self.data_dir, self.encrypted, &refs);
         let heads = undominated_among(&refs, &universe);
         if heads.len() > 1 {
-            self.conflict = valid
-                .iter()
-                .filter(|item| heads.contains(&item.loaded.revision_id) && item.selectable)
-                .map(|item| ConflictChoice {
-                    revision_id: item.loaded.revision_id,
-                    label: format!(
-                        "{} · {} · {}",
-                        item.loaded.origin_name,
-                        short_id(item.loaded.origin_id),
-                        short_id(item.loaded.revision_id)
-                    ),
-                    loaded: item.loaded.clone(),
-                })
-                .collect();
-            if self.conflict.len() < 2 {
-                self.conflict = valid
-                    .iter()
-                    .filter(|item| heads.contains(&item.loaded.revision_id))
-                    .map(|item| ConflictChoice {
-                        revision_id: item.loaded.revision_id,
-                        label: format!(
-                            "{} · {} · {}",
-                            item.loaded.origin_name,
-                            short_id(item.loaded.origin_id),
-                            short_id(item.loaded.revision_id)
-                        ),
-                        loaded: item.loaded.clone(),
-                    })
-                    .collect();
-            }
+            self.conflict = conflict_choices(&valid, &heads);
             self.status =
                 "Conflicting configurations from different computers were kept. Choose a version."
                     .into();
@@ -693,6 +666,68 @@ impl Store {
         .is_some()
     }
 
+    pub fn needs_conflict_resolution(&self) -> bool {
+        if !self.unresolved_conflicts().is_empty()
+            || self
+                .pending_merge
+                .as_ref()
+                .is_some_and(|pending| !pending.remaining.is_empty())
+        {
+            return true;
+        }
+        self.resolve_parents.is_empty() && self.conflict.len() > 1
+    }
+
+    pub fn conflict_already_chosen(&self) -> bool {
+        !self.resolve_parents.is_empty()
+    }
+
+    pub fn adopt_scan_state(&mut self, scanned: &Store) {
+        *self.scan_stamp.borrow_mut() = scanned.scan_stamp.borrow().clone();
+        *self.scan_notice.borrow_mut() = scanned.scan_notice.borrow().clone();
+    }
+
+    /// Reloads conflicting heads from disk without replacing the working catalog.
+    /// Used after unlock and when a later scan finds a second origin file.
+    pub fn refresh_conflict_choices(&mut self) -> bool {
+        if self.locked {
+            return false;
+        }
+        if self.pending_merge.is_some() || !self.resolve_parents.is_empty() {
+            return self.needs_conflict_resolution();
+        }
+        let scanned = scan_candidates(&self.data_dir, self.password.as_deref(), self.encrypted);
+        let mut valid = scanned.valid;
+        if let Some(workspace) = preferred_workspace(&valid, &self.local.origin_id) {
+            valid.retain(|item| item.loaded.workspace_id == workspace);
+        }
+        if valid.is_empty() {
+            return self.needs_conflict_resolution();
+        }
+        let refs: Vec<_> = valid
+            .iter()
+            .map(|item| RevisionRef {
+                revision_id: item.loaded.revision_id,
+                parent_ids: item.loaded.parent_ids.clone(),
+                origin_id: item.loaded.origin_id,
+            })
+            .collect();
+        let universe = revision_universe(&self.data_dir, self.encrypted, &refs);
+        let heads = undominated_among(&refs, &universe);
+        if heads.len() > 1 {
+            self.conflict = conflict_choices(&valid, &heads);
+            self.status =
+                "Conflicting configurations from different computers were kept. Choose a version."
+                    .into();
+            true
+        } else {
+            if self.conflict.len() > 1 {
+                self.conflict.clear();
+            }
+            false
+        }
+    }
+
     pub fn unresolved_conflicts(&self) -> Vec<lazarus_core::MergeConflict> {
         let Some(pending) = &self.pending_merge else {
             return Vec::new();
@@ -895,6 +930,7 @@ impl Store {
         self.last_theme = Some(theme);
         self.last_table = Some(table);
         self.last_saved_at = Some(loaded.saved_at_unix);
+        self.last_saved_origin = Some(loaded.origin_name.clone());
         self.status = format!(
             "Locally loaded version {} from {}.",
             short_id(loaded.revision_id),
@@ -932,6 +968,8 @@ impl Store {
             && self.last_theme.unwrap_or(theme) == theme
             && self.last_table.unwrap_or(table) == table
             && self.unresolved_conflicts().is_empty()
+            && self.resolve_parents.is_empty()
+            && self.pending_merge.is_none()
     }
 
     pub fn mark_clean_baseline(
@@ -1202,6 +1240,7 @@ impl Store {
         self.last_table = saved.last_table;
         self.last_local = saved.last_local.clone();
         self.last_saved_at = saved.last_saved_at;
+        self.last_saved_origin = saved.last_saved_origin.clone();
         self.encrypted = saved.encrypted;
         self.locked = saved.locked;
         if let Some(mut previous) = self.password.take() {
@@ -1279,6 +1318,7 @@ impl Store {
         self.last_theme = Some(theme_from_pref(&loaded.preferences.theme));
         self.last_table = Some(loaded.preferences.table);
         self.last_saved_at = Some(loaded.saved_at_unix);
+        self.last_saved_origin = Some(loaded.origin_name.clone());
     }
 
     fn conflict_heads(&self) -> Vec<Uuid> {
@@ -1464,7 +1504,7 @@ fn sanitize_origin_name(name: &str) -> String {
     }
 }
 
-fn short_id(id: Uuid) -> String {
+pub(crate) fn short_id(id: Uuid) -> String {
     id.simple().to_string()[..8].to_string()
 }
 
@@ -1763,6 +1803,36 @@ fn preferred_workspace(valid: &[Candidate], origin_id: &str) -> Option<Uuid> {
         .find(|item| Some(item.loaded.origin_id) == origin)
         .or_else(|| valid.first())
         .map(|item| item.loaded.workspace_id)
+}
+
+fn conflict_choices(valid: &[Candidate], heads: &[Uuid]) -> Vec<ConflictChoice> {
+    let mut conflict: Vec<_> = valid
+        .iter()
+        .filter(|item| heads.contains(&item.loaded.revision_id) && item.selectable)
+        .map(conflict_choice)
+        .collect();
+    if conflict.len() < 2 {
+        conflict = valid
+            .iter()
+            .filter(|item| heads.contains(&item.loaded.revision_id))
+            .map(conflict_choice)
+            .collect();
+    }
+    conflict
+}
+
+fn conflict_choice(item: &Candidate) -> ConflictChoice {
+    ConflictChoice {
+        revision_id: item.loaded.revision_id,
+        label: format!(
+            "{} · {} · {} · {}",
+            item.loaded.origin_name,
+            format_unix_utc(item.loaded.saved_at_unix),
+            short_id(item.loaded.origin_id),
+            short_id(item.loaded.revision_id)
+        ),
+        loaded: item.loaded.clone(),
+    }
 }
 
 fn revision_universe(data_dir: &Path, encrypted: bool, files: &[RevisionRef]) -> Vec<RevisionRef> {
@@ -2935,14 +3005,149 @@ fn now_unix() -> u64 {
         .unwrap_or(0)
 }
 
-fn format_unix_utc(unix: u64) -> String {
+pub(crate) fn format_unix_utc(unix: u64) -> String {
+    format!("{} UTC", format_unix_civil(unix))
+}
+
+/// Local civil time of this computer, with the UTC offset of that instant.
+pub(crate) fn format_unix_local(unix: u64) -> String {
+    #[cfg(windows)]
+    if let Some((local_unix, offset_secs)) = windows_local_from_unix(unix) {
+        return format!(
+            "{} {}",
+            format_unix_civil(local_unix),
+            format_utc_offset(offset_secs)
+        );
+    }
+    format_unix_utc(unix)
+}
+
+fn format_unix_civil(unix: u64) -> String {
     let days = (unix / 86_400) as i64;
     let tod = unix % 86_400;
     let hours = tod / 3_600;
     let minutes = (tod % 3_600) / 60;
     let seconds = tod % 60;
     let (year, month, day) = civil_from_days(days);
-    format!("{year:04}-{month:02}-{day:02} {hours:02}:{minutes:02}:{seconds:02} UTC")
+    format!("{year:04}-{month:02}-{day:02} {hours:02}:{minutes:02}:{seconds:02}")
+}
+
+fn format_utc_offset(offset_secs: i32) -> String {
+    let sign = if offset_secs < 0 { '-' } else { '+' };
+    let abs = offset_secs.unsigned_abs();
+    let hours = abs / 3_600;
+    let minutes = (abs % 3_600) / 60;
+    if minutes == 0 {
+        format!("UTC{sign}{hours}")
+    } else {
+        format!("UTC{sign}{hours}:{minutes:02}")
+    }
+}
+
+#[cfg(windows)]
+fn windows_local_from_unix(unix: u64) -> Option<(u64, i32)> {
+    #[repr(C)]
+    struct SystemTime {
+        year: u16,
+        month: u16,
+        day_of_week: u16,
+        day: u16,
+        hour: u16,
+        minute: u16,
+        second: u16,
+        milliseconds: u16,
+    }
+    #[repr(C)]
+    struct FileTime {
+        low: u32,
+        high: u32,
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn FileTimeToSystemTime(file_time: *const FileTime, system_time: *mut SystemTime) -> i32;
+        fn SystemTimeToTzSpecificLocalTime(
+            time_zone: *const core::ffi::c_void,
+            universal: *const SystemTime,
+            local: *mut SystemTime,
+        ) -> i32;
+    }
+    let ticks = (u128::from(unix) + 11_644_473_600) * 10_000_000;
+    let file_time = FileTime {
+        low: ticks as u32,
+        high: (ticks >> 32) as u32,
+    };
+    let mut utc = SystemTime {
+        year: 0,
+        month: 0,
+        day_of_week: 0,
+        day: 0,
+        hour: 0,
+        minute: 0,
+        second: 0,
+        milliseconds: 0,
+    };
+    let mut local = SystemTime {
+        year: 0,
+        month: 0,
+        day_of_week: 0,
+        day: 0,
+        hour: 0,
+        minute: 0,
+        second: 0,
+        milliseconds: 0,
+    };
+    // SAFETY: both SYSTEMTIME buffers and the FILETIME live for these synchronous calls.
+    let converted = unsafe { FileTimeToSystemTime(&file_time, &mut utc) };
+    if converted == 0 {
+        return None;
+    }
+    // SAFETY: a null zone pointer selects the current Windows time zone.
+    let localized = unsafe { SystemTimeToTzSpecificLocalTime(core::ptr::null(), &utc, &mut local) };
+    if localized == 0 {
+        return None;
+    }
+    let local_unix = civil_to_unix(
+        i32::from(local.year),
+        u32::from(local.month),
+        u32::from(local.day),
+        u32::from(local.hour),
+        u32::from(local.minute),
+        u32::from(local.second),
+    )?;
+    let offset = i64::try_from(local_unix).ok()? - i64::try_from(unix).ok()?;
+    let offset_secs = i32::try_from(offset).ok()?;
+    Some((local_unix, offset_secs))
+}
+
+fn civil_to_unix(
+    year: i32,
+    month: u32,
+    day: u32,
+    hour: u32,
+    minute: u32,
+    second: u32,
+) -> Option<u64> {
+    if !(1..=12).contains(&month)
+        || !(1..=31).contains(&day)
+        || hour > 23
+        || minute > 59
+        || second > 60
+    {
+        return None;
+    }
+    let days = days_from_civil(year, month, day);
+    let tod = i64::from(hour) * 3_600 + i64::from(minute) * 60 + i64::from(second);
+    u64::try_from(days * 86_400 + tod).ok()
+}
+
+fn days_from_civil(year: i32, month: u32, day: u32) -> i64 {
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = if year >= 0 { year } else { year - 399 } / 400;
+    let yoe = (year - era * 400) as u32;
+    let mp = if month > 2 { month - 3 } else { month + 9 };
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    i64::from(era) * 146_097 + i64::from(doe) - 719_468
 }
 
 fn civil_from_days(days: i64) -> (i32, u32, u32) {
@@ -3012,6 +3217,7 @@ mod tests {
             last_table: None,
             last_local: None,
             last_saved_at: None,
+            last_saved_origin: None,
             encrypted: false,
             locked: false,
             secrets: Vec::new(),
@@ -3035,6 +3241,21 @@ mod tests {
             })
             .unwrap();
         catalog
+    }
+
+    #[test]
+    fn local_save_stamp_uses_the_computer_offset() {
+        assert_eq!(format_utc_offset(0), "UTC+0");
+        assert_eq!(format_utc_offset(3 * 3_600), "UTC+3");
+        assert_eq!(format_utc_offset(-8 * 3_600), "UTC-8");
+        assert_eq!(format_utc_offset(15 * 3_600), "UTC+15");
+        assert_eq!(format_utc_offset(5 * 3_600 + 30 * 60), "UTC+5:30");
+        let stamp = format_unix_local(1_767_000_000);
+        assert!(
+            stamp.contains(" UTC+") || stamp.contains(" UTC-"),
+            "{stamp}"
+        );
+        assert!(!stamp.ends_with(" UTC"), "{stamp}");
     }
 
     #[test]
@@ -3107,6 +3328,31 @@ mod tests {
         .unwrap();
         let loaded = store.load_catalog().unwrap();
         assert_eq!(store.conflict.len(), 2);
+        assert!(
+            store
+                .conflict
+                .iter()
+                .any(|item| item.label.contains("HP-New")
+                    && item.label.contains(&format_unix_utc(9_999_999_999))),
+            "{:?}",
+            store
+                .conflict
+                .iter()
+                .map(|item| &item.label)
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            store
+                .conflict
+                .iter()
+                .all(|item| item.label.contains(" UTC")),
+            "{:?}",
+            store
+                .conflict
+                .iter()
+                .map(|item| &item.label)
+                .collect::<Vec<_>>()
+        );
         assert_eq!(
             loaded.catalog.networks().next().unwrap().data().name,
             "Local"
@@ -3140,6 +3386,64 @@ mod tests {
             "{broken",
         )
         .unwrap();
+    }
+
+    #[test]
+    #[ignore]
+    fn write_gui_encrypted_conflict_fixture() {
+        let root =
+            PathBuf::from(std::env::var("LAZARUS_GUI_FIXTURE").expect("LAZARUS_GUI_FIXTURE"));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let mut store = Store::open_at(&root);
+        store
+            .save(
+                &catalog_named("Office-A"),
+                Language::Russian,
+                Theme::Dark,
+                false,
+            )
+            .unwrap();
+        store
+            .enable_encryption("correct-horse", "correct-horse")
+            .unwrap();
+        store
+            .save(
+                &catalog_named("Office-A"),
+                Language::Russian,
+                Theme::Dark,
+                false,
+            )
+            .unwrap();
+        let other_catalog = catalog_named("Office-B");
+        let text = encode_config(lazarus_core::SaveRequest {
+            catalog: &other_catalog,
+            preferences: PreferencesDto::default(),
+            workspace_id: store.workspace_id,
+            origin_id: Uuid::from_u128(0x3333),
+            origin_name: "PEER-PC",
+            parent_ids: &[],
+            revision_counter: 1,
+            saved_at_unix: 9_999_999_999,
+        })
+        .unwrap();
+        let loaded = decode_config(&text).unwrap();
+        let payload = encode_payload(&text, Vec::new()).unwrap();
+        let sealed = seal(
+            "correct-horse",
+            &payload,
+            &SealMeta {
+                workspace_id: loaded.workspace_id.to_string(),
+                origin_id: loaded.origin_id.to_string(),
+                origin_name: loaded.origin_name.clone(),
+                revision_id: loaded.revision_id.to_string(),
+                parent_ids: loaded.parent_ids.iter().map(ToString::to_string).collect(),
+                revision_counter: loaded.revision_counter,
+                saved_at_unix: loaded.saved_at_unix,
+            },
+        )
+        .unwrap();
+        fs::write(store.data_dir.join("Lazarus-PEER-PC-00003333.enc"), sealed).unwrap();
     }
 
     #[test]
@@ -3465,6 +3769,127 @@ mod tests {
             "Local"
         );
         assert!(dir.join("Lazarus-HP-New-00003333.enc").exists());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn encrypted_unlock_reveals_conflict_and_save_waits_for_a_choice() {
+        let (dir, mut store) = temp_store();
+        store
+            .enable_encryption("correct-horse", "correct-horse")
+            .unwrap();
+        store
+            .save(
+                &catalog_named("Local"),
+                Language::English,
+                Theme::Dark,
+                false,
+            )
+            .unwrap();
+        let other_catalog = catalog_named("Remote");
+        let text = encode_config(lazarus_core::SaveRequest {
+            catalog: &other_catalog,
+            preferences: PreferencesDto::default(),
+            workspace_id: store.workspace_id,
+            origin_id: Uuid::from_u128(0x3333),
+            origin_name: "HP-New",
+            parent_ids: &[],
+            revision_counter: 1,
+            saved_at_unix: 9_999_999_999,
+        })
+        .unwrap();
+        let loaded = decode_config(&text).unwrap();
+        let payload = encode_payload(&text, Vec::new()).unwrap();
+        let sealed = seal(
+            "correct-horse",
+            &payload,
+            &SealMeta {
+                workspace_id: loaded.workspace_id.to_string(),
+                origin_id: loaded.origin_id.to_string(),
+                origin_name: loaded.origin_name.clone(),
+                revision_id: loaded.revision_id.to_string(),
+                parent_ids: loaded.parent_ids.iter().map(ToString::to_string).collect(),
+                revision_counter: loaded.revision_counter,
+                saved_at_unix: loaded.saved_at_unix,
+            },
+        )
+        .unwrap();
+        fs::write(dir.join("Lazarus-HP-New-00003333.enc"), sealed).unwrap();
+        store.lock();
+        assert!(store.load_catalog().is_none());
+        assert!(store.conflict.is_empty());
+        store.unlock("correct-horse").unwrap();
+        assert_eq!(store.conflict.len(), 2);
+        assert!(store.needs_conflict_resolution());
+        let err = store
+            .save(
+                &catalog_named("Local"),
+                Language::English,
+                Theme::Dark,
+                false,
+            )
+            .unwrap_err();
+        assert!(err.contains("conflicting") || err.contains("Unsaved work"));
+        let chosen = store.conflict[0].revision_id;
+        store.choose_conflict(chosen).unwrap();
+        assert!(!store.needs_conflict_resolution());
+        assert!(!store.matches_saved(
+            &catalog_named("Local"),
+            Language::English,
+            Theme::Dark,
+            false
+        ));
+        store
+            .save(
+                &catalog_named("Local"),
+                Language::English,
+                Theme::Dark,
+                false,
+            )
+            .unwrap();
+        store.load_catalog().unwrap();
+        assert!(store.conflict.len() < 2);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn refresh_conflict_choices_keeps_the_working_catalog() {
+        let (dir, mut store) = temp_store();
+        store
+            .save(
+                &catalog_named("Local"),
+                Language::English,
+                Theme::Dark,
+                false,
+            )
+            .unwrap();
+        let other = encode_config(lazarus_core::SaveRequest {
+            catalog: &catalog_named("Remote"),
+            preferences: PreferencesDto::default(),
+            workspace_id: store.workspace_id,
+            origin_id: Uuid::from_u128(0x3333),
+            origin_name: "HP-New",
+            parent_ids: &[],
+            revision_counter: 1,
+            saved_at_unix: 9_999_999_999,
+        })
+        .unwrap();
+        fs::write(dir.join("Lazarus-HP-New-00003333.json"), other).unwrap();
+        store.conflict.clear();
+        assert!(store.refresh_conflict_choices());
+        assert_eq!(store.conflict.len(), 2);
+        assert_eq!(
+            store
+                .last_catalog
+                .as_ref()
+                .unwrap()
+                .networks()
+                .next()
+                .unwrap()
+                .data()
+                .name,
+            "Local"
+        );
         let _ = fs::remove_dir_all(dir);
     }
 

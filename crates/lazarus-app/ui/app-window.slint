@@ -553,6 +553,7 @@ export component AppWindow inherits Window {
                         text: root.save-status != "" ? root.save-status : @tr("Saved locally");
                         color: root.unsaved ? (AppTheme.dark ? #fbbf24 : #bd8900) : AppTheme.accent;
                         font-size: 11px;
+                        overflow: elide;
                         vertical-alignment: center;
                     }
                     if root.save-cancel-visible: Button {
@@ -1090,7 +1091,8 @@ export component AppWindow inherits Window {
                             if root.dialog-kind == 5: Text { text: @tr("The working configuration has unsaved changes. Save writes a new revision. Don't save discards the working changes."); color: AppTheme.ink; wrap: word-wrap; }
                             if root.dialog-kind == 11: VerticalLayout {
                                 spacing: 10px;
-                                Text { text: root.conflict-field-mode ? @tr("Independent changes were merged. Resolve each remaining field. Passwords are not shown. Save writes the merged revision.") : @tr("Different computers changed the configuration independently. Both versions were kept. Choose which version to continue from. The other file will not be deleted."); color: AppTheme.ink; wrap: word-wrap; }
+                                Text { text: root.conflict-field-mode ? @tr("Independent changes were merged. Resolve each remaining field. Passwords are not shown. Save writes the merged revision.") : @tr("Different computers changed the configuration independently. Both versions were kept. Choose which version to continue from. The other file will not be deleted. After you choose, save the configuration with the floppy button or Ctrl+S. Until that write, the resolution is not stored on disk."); color: AppTheme.ink; wrap: word-wrap; }
+                                if !root.conflict-field-mode: Text { text: @tr("Save time is shown as a hint. Lazarus does not choose a version by the clock."); color: AppTheme.muted; wrap: word-wrap; }
                                 if root.conflict-integrity-mode: Text { text: @tr("This integrity conflict can be resolved only by accepting one complete revision. The working catalog will be replaced. Original revision files stay on disk."); color: AppTheme.ink; wrap: word-wrap; }
                                 ComboBox {
                                     model: root.conflict-choices;

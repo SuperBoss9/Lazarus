@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.1.20 — 27.12.2026
+
+- The saved footer shows the configuration time in this computer's local
+  time and the UTC offset of that moment, for example UTC+3 or UTC-8.
+
+## 0.1.19 — 27.12.2026
+
+- Choosing a conflict version marks the working configuration as unsaved,
+  even when that version matches the copy already open. The floppy button
+  lights, the footer shows unsaved changes, autosave can write the
+  resolution, and closing asks to save. The conflict dialog says that Save
+  or Ctrl+S is still required.
+- The saved footer shows the date, time and source computer of the loaded
+  or last written revision.
+- The session log records a configuration conflict, the chosen resolution
+  and whether the configuration was saved.
+
+## 0.1.18 — 27.12.2026
+
+- The conflict dialog lists each independent revision with its save date and
+  time. The time is a hint only; Lazarus still chooses by revision history,
+  not by the clock.
+
+## 0.1.17 — 27.12.2026
+
+- After unlocking an encrypted configuration, Lazarus opens the conflict
+  dialog when two computers left independent revisions. Save or Ctrl+S
+  opens that dialog again if it was postponed. A successful save then
+  clears the conflict and unsaved-change notices.
+
 ## 0.1.16 — 26.12.2026
 
 - Opening a computer connection profile without a selected network, or before

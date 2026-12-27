@@ -33,6 +33,8 @@ pub struct Browser {
     pub save_in_flight: bool,
     /// The cancel button for the running save is still meaningful.
     pub save_cancel_visible: bool,
+    /// The conflict dialog was postponed; Save opens it again.
+    pub conflict_postponed: bool,
     pub pending_profile: Option<ProfileId>,
     pub pending_host_fingerprint: String,
     pub pending_host_lines: Vec<String>,

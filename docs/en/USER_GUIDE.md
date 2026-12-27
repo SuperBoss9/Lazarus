@@ -15,7 +15,20 @@ temporary `.rdp` files, `known_hosts`, the session log and quarantine under
 `local/<machine>/`. It is recommended not to sync this folder, so it does
 not create extra traffic.
 
-Save stays blocked until every sync conflict is resolved. If the data folder
+Save stays blocked until every sync conflict is resolved. After an encrypted
+configuration is unlocked, Lazarus opens the conflict dialog when two
+computers saved independent revisions. Each listed version shows the computer
+name and the save date and time. The time is a hint: the conflict is decided
+by revision history, not by the clock. If the dialog is postponed, Save or
+Ctrl+S opens it again. Choosing a version, including the copy already open
+on this computer, marks the working configuration as unsaved: the floppy
+button lights, the footer shows unsaved changes, and closing Lazarus asks to
+save. After a successful write those notices disappear. The saved footer
+shows this computer's local date and time, the UTC offset, and the source
+computer. Conflict version times stay in UTC. The session log uses the
+computer clock and records a
+configuration conflict, how it was resolved, and whether the configuration
+was saved. If the data folder
 is read-only, Save reports an error and unsaved changes stay marked.
 
 ## Main window
@@ -47,8 +60,10 @@ Cancel wait is available on that line while the wait can still be stopped. The
 button on the right of the status line opens the session log, where you can
 copy all text, copy the selection, refresh the journal, or clear it. Opening
 the log scrolls to the latest line. Auto-reload rereads the file. An
-availability check writes the TCP result to the log. Each start records the
-Lazarus version and platform. Settings can turn session logging off.
+availability check writes the TCP result to the log. The log also records a
+configuration conflict, the chosen resolution and configuration saves. Each
+start records the Lazarus version and platform. Settings can turn session
+logging off.
 
 ## Availability check
 

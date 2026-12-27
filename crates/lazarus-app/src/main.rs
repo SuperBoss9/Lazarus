@@ -176,6 +176,7 @@ fn install_crypto(
         let browser = Rc::clone(browser);
         let store = Rc::clone(store);
         let state = Rc::clone(state);
+        let runtime = Rc::clone(runtime);
         window.on_unlock_configuration(move || {
             let Some(window) = weak.upgrade() else { return };
             if window.get_crypto_busy() {
@@ -224,6 +225,7 @@ fn install_crypto(
             let browser_done = Rc::clone(&browser);
             let store_done = Rc::clone(&store);
             let state_done = Rc::clone(&state);
+            let runtime_done = Rc::clone(&runtime);
             timer.start(
                 slint::TimerMode::Repeated,
                 std::time::Duration::from_millis(40),
@@ -254,8 +256,19 @@ fn install_crypto(
                                 &mut browser_done.borrow_mut(),
                                 &store_done.borrow(),
                             );
+                            present_conflicts(
+                                &window,
+                                &mut browser_done.borrow_mut(),
+                                &mut store_done.borrow_mut(),
+                                state_done.get().theme,
+                                true,
+                            );
+                            note_conflict_in_log(
+                                &browser_done.borrow(),
+                                &store_done.borrow(),
+                                &runtime_done,
+                            );
                             update_browser(&window, &browser_done.borrow());
-                            offer_foreign_files(&window, &store_done.borrow());
                         }
                         Err(error) => {
                             let language = if window.get_language_code() == "RU" {
@@ -515,6 +528,96 @@ fn offer_foreign_files(window: &AppWindow, store: &storage::Store) {
     window.set_dialog_kind(13);
 }
 
+fn apply_conflict_merge(browser: &mut Browser, store: &mut storage::Store, theme: Theme) -> bool {
+    if store.locked || store.conflict.len() < 2 {
+        return store.needs_conflict_resolution();
+    }
+    if store.pending_merge.is_some() || store.conflict_already_chosen() {
+        return store.needs_conflict_resolution();
+    }
+    if let Some((merged, conflicts)) = store.try_merge_conflict() {
+        browser.catalog = merged.catalog;
+        browser.table = merged.preferences.table;
+        browser.store_status =
+            "Independent changes were merged in the working configuration. Save to write the result."
+                .into();
+        browser.error = if conflicts.is_empty() {
+            String::new()
+        } else {
+            "Resolve each conflicting field. Save writes the merged revision.".into()
+        };
+        if conflicts.is_empty()
+            && store
+                .pending_merge
+                .as_ref()
+                .is_none_or(|pending| pending.remaining.is_empty())
+        {
+            store.conflict.clear();
+        }
+        refresh_dirty(browser, store, theme);
+        store.needs_conflict_resolution()
+    } else {
+        browser.store_status = store.status.clone();
+        browser.error =
+            "A common ancestor is missing or the branches conflict. Choose a version or postpone."
+                .into();
+        true
+    }
+}
+
+fn open_conflict_dialog(window: &AppWindow, store: &storage::Store) {
+    if store.pending_merge.is_some() {
+        fill_conflict_fields(window, store);
+    } else {
+        window.set_conflict_choices(ModelRc::new(VecModel::from(
+            store
+                .conflict
+                .iter()
+                .map(|item| slint::SharedString::from(item.label.clone()))
+                .collect::<Vec<_>>(),
+        )));
+        window.set_conflict_field_mode(false);
+    }
+    window.set_conflict_index(0);
+    window.set_dialog_kind(11);
+}
+
+fn present_conflicts(
+    window: &AppWindow,
+    browser: &mut Browser,
+    store: &mut storage::Store,
+    theme: Theme,
+    open_dialog: bool,
+) {
+    if store.locked {
+        return;
+    }
+    store.refresh_conflict_choices();
+    let needs_dialog = apply_conflict_merge(browser, store, theme);
+    if needs_dialog
+        && !browser
+            .store_status
+            .starts_with("Independent changes were merged")
+    {
+        browser.store_status = store.status.clone();
+    }
+    if needs_dialog && open_dialog && window.get_dialog_kind() == 0 {
+        browser.conflict_postponed = false;
+        open_conflict_dialog(window, store);
+    } else if !needs_dialog {
+        offer_foreign_files(window, store);
+    }
+}
+
+fn is_external_change_error(message: &str) -> bool {
+    message.contains("Unsaved work was kept")
+        || message.contains("newer or conflicting configuration")
+        || message.contains("newer configuration arrived")
+        || message.contains("Unconfirmed configuration files")
+        || message.contains("could not be authenticated")
+        || message.contains("Too many configuration files")
+}
+
 fn save_error_notice(error: &str) -> String {
     if error.contains("Unconfirmed configuration files") {
         "Unconfirmed configuration files must be moved aside before saving. Original files were kept."
@@ -597,6 +700,9 @@ pub(crate) struct SaveRuntime {
     exit_when_idle: bool,
     pending_local_clients: bool,
     wake_armed: bool,
+    session_log: Option<Rc<RefCell<session_log::SessionLog>>>,
+    log_window: Option<slint::Weak<LogWindow>>,
+    conflict_log_key: String,
 }
 
 impl SaveRuntime {
@@ -611,11 +717,26 @@ impl SaveRuntime {
             exit_when_idle: false,
             pending_local_clients: false,
             wake_armed: false,
+            session_log: None,
+            log_window: None,
+            conflict_log_key: String::new(),
         }
     }
 
     fn busy(&self) -> bool {
         self.running.is_some()
+    }
+
+    fn blocks_conflict_resolution(&self) -> bool {
+        matches!(
+            self.running,
+            Some(
+                save_worker::StoreOpKind::Save
+                    | save_worker::StoreOpKind::EnableEncryption
+                    | save_worker::StoreOpKind::ChangePassword
+                    | save_worker::StoreOpKind::DisableEncryption
+            )
+        )
     }
 }
 
@@ -755,6 +876,31 @@ fn request_save(ui: &UiHandles, quit_after: bool) -> bool {
         return false;
     }
     {
+        let mut store = ui.store.borrow_mut();
+        store.refresh_conflict_choices();
+        if store.needs_conflict_resolution() {
+            drop(store);
+            let mut browser = ui.browser.borrow_mut();
+            browser.conflict_postponed = false;
+            if browser.error.is_empty()
+                || is_external_change_error(&browser.error)
+                || browser.error.contains("Choose a version")
+            {
+                browser.error = if ui.store.borrow().pending_merge.is_some() {
+                    "Resolve each conflicting field. Save writes the merged revision.".into()
+                } else {
+                    "A common ancestor is missing or the branches conflict. Choose a version or postpone."
+                        .into()
+                };
+            }
+            browser.store_status = ui.store.borrow().status.clone();
+            open_conflict_dialog(&window, &ui.store.borrow());
+            drop(browser);
+            update_browser(&window, &ui.browser.borrow());
+            return false;
+        }
+    }
+    {
         let mut runtime = ui.runtime.borrow_mut();
         if quit_after {
             runtime.quit_after_save = true;
@@ -891,7 +1037,13 @@ fn finish_store_op(window: &AppWindow, ui: &UiHandles, outcome: save_worker::Sto
     {
         let mut store = ui.store.borrow_mut();
         let keep_secrets = store.secrets != ui.runtime.borrow().sent_secrets;
-        store.adopt_background(&worker_store, keep_secrets);
+        let keep_resolution = kind == save_worker::StoreOpKind::CheckExternal
+            && (store.conflict_already_chosen() || store.pending_merge.is_some());
+        if keep_resolution {
+            store.adopt_scan_state(&worker_store);
+        } else {
+            store.adopt_background(&worker_store, keep_secrets);
+        }
     }
     worker_store.wipe_secrets();
 
@@ -926,7 +1078,7 @@ fn finish_store_op(window: &AppWindow, ui: &UiHandles, outcome: save_worker::Sto
     } else {
         None
     };
-    let mut redraw = external_notice.is_some();
+    let mut redraw = external_notice.is_some() || kind == save_worker::StoreOpKind::CheckExternal;
     {
         let mut browser = ui.browser.borrow_mut();
         match kind {
@@ -948,6 +1100,44 @@ fn finish_store_op(window: &AppWindow, ui: &UiHandles, outcome: save_worker::Sto
                     }
                 }
                 refresh_dirty(&mut browser, &ui.store.borrow(), ui.state.get().theme);
+                let language = browser.language;
+                match &result {
+                    Ok(()) => {
+                        let store = ui.store.borrow();
+                        let when = store
+                            .last_saved_at
+                            .map(storage::format_unix_utc)
+                            .unwrap_or_else(|| "unknown time".into());
+                        let origin = store
+                            .last_saved_origin
+                            .clone()
+                            .filter(|name| !name.trim().is_empty())
+                            .unwrap_or_else(|| "this computer".into());
+                        let revision = store
+                            .revision_id
+                            .map(storage::short_id)
+                            .unwrap_or_else(|| "unknown".into());
+                        drop(store);
+                        ui.runtime.borrow_mut().conflict_log_key.clear();
+                        session_record(
+                            &ui.runtime,
+                            language,
+                            &format!(
+                                "Configuration saved. Revision {revision} from {origin} at {when}."
+                            ),
+                        );
+                    }
+                    Err(error) if error == storage::SAVE_CANCELLED => {
+                        session_record(&ui.runtime, language, "Configuration save was cancelled.");
+                    }
+                    Err(error) => {
+                        session_record(
+                            &ui.runtime,
+                            language,
+                            &format!("Configuration save failed: {}", save_error_notice(error)),
+                        );
+                    }
+                }
                 let quit_after = ui.runtime.borrow().quit_after_save;
                 if quit_after && result.is_ok() && !restart_save && !browser.dirty {
                     ui.runtime.borrow_mut().quit_after_save = false;
@@ -1025,11 +1215,38 @@ fn finish_store_op(window: &AppWindow, ui: &UiHandles, outcome: save_worker::Sto
                 }
             }
             save_worker::StoreOpKind::CheckExternal => {
+                let store = ui.store.borrow();
+                if !browser
+                    .store_status
+                    .starts_with("Independent changes were merged")
+                {
+                    browser.store_status = store.status.clone();
+                }
                 if let Some(message) = external_notice {
-                    browser.error = external_change_notice(&message);
+                    let stale_conflict =
+                        message.contains("conflicting") && !store.needs_conflict_resolution();
+                    if !stale_conflict && window.get_dialog_kind() != 11 {
+                        browser.error = external_change_notice(&message);
+                    } else if stale_conflict && is_external_change_error(&browser.error) {
+                        browser.error.clear();
+                    }
+                    if store.needs_conflict_resolution()
+                        && !browser.conflict_postponed
+                        && window.get_dialog_kind() == 0
+                    {
+                        drop(store);
+                        open_conflict_dialog(window, &ui.store.borrow());
+                    }
+                } else if is_external_change_error(&browser.error)
+                    && !store.needs_conflict_resolution()
+                {
+                    browser.error.clear();
                 }
             }
         }
+    }
+    if kind == save_worker::StoreOpKind::CheckExternal {
+        note_conflict_in_log(&ui.browser.borrow(), &ui.store.borrow(), &ui.runtime);
     }
     if redraw {
         update_browser(window, &ui.browser.borrow());
@@ -1053,9 +1270,82 @@ fn saved_label(language: Language, store: &storage::Store, dirty: bool) -> Strin
         return language.tr("Unsaved changes").into();
     }
     match store.last_saved_at {
-        Some(unix) => format!("{} {}", language.tr("Saved"), format_saved_at(unix)),
+        Some(unix) => {
+            let stamp = storage::format_unix_local(unix);
+            match store
+                .last_saved_origin
+                .as_deref()
+                .map(str::trim)
+                .filter(|origin| !origin.is_empty())
+            {
+                Some(origin) => format!("{} {} · {}", language.tr("Saved"), stamp, origin),
+                None => format!("{} {}", language.tr("Saved"), stamp),
+            }
+        }
         None => language.tr("Not saved yet").into(),
     }
+}
+
+fn session_record(runtime: &Rc<RefCell<SaveRuntime>>, language: Language, message: &str) {
+    let handles = {
+        let runtime = runtime.borrow();
+        match (&runtime.session_log, &runtime.log_window) {
+            (Some(log), Some(window)) => Some((Rc::clone(log), window.clone())),
+            _ => None,
+        }
+    };
+    if let Some((log, window)) = handles {
+        record_session(&log, &window, language, message);
+    }
+}
+
+fn conflict_log_key(store: &storage::Store) -> String {
+    if store.locked || !store.needs_conflict_resolution() {
+        return String::new();
+    }
+    if store.pending_merge.is_some() {
+        let fields = store
+            .unresolved_conflicts()
+            .iter()
+            .map(|item| format!("{} / {}", item.object, item.field))
+            .collect::<Vec<_>>()
+            .join("; ");
+        let heads = store
+            .conflict
+            .iter()
+            .map(|item| item.label.clone())
+            .collect::<Vec<_>>()
+            .join("; ");
+        format!("field merge [{fields}] among [{heads}]")
+    } else {
+        store
+            .conflict
+            .iter()
+            .map(|item| item.label.clone())
+            .collect::<Vec<_>>()
+            .join("; ")
+    }
+}
+
+fn note_conflict_in_log(
+    browser: &Browser,
+    store: &storage::Store,
+    runtime: &Rc<RefCell<SaveRuntime>>,
+) {
+    let key = conflict_log_key(store);
+    if key.is_empty() {
+        runtime.borrow_mut().conflict_log_key.clear();
+        return;
+    }
+    if runtime.borrow().conflict_log_key == key {
+        return;
+    }
+    runtime.borrow_mut().conflict_log_key = key.clone();
+    session_record(
+        runtime,
+        browser.language,
+        &format!("Configuration conflict appeared: {key}"),
+    );
 }
 
 fn probe_mode_index(mode: &str) -> i32 {
@@ -1223,13 +1513,6 @@ fn refresh_client_status(window: &AppWindow, local: &storage::LocalSettings, lan
             ))
             .into(),
     );
-}
-
-fn format_saved_at(unix: u64) -> String {
-    let seconds = unix % 60;
-    let minutes = (unix / 60) % 60;
-    let hours = (unix / 3600) % 24;
-    format!("{hours:02}:{minutes:02}:{seconds:02} UTC")
 }
 
 fn update_browser(window: &AppWindow, browser: &Browser) {
@@ -1496,35 +1779,7 @@ fn run(language: Language) -> Result<(), slint::PlatformError> {
         initial_browser.table,
     );
     refresh_dirty(&mut initial_browser, &store, state.get().theme);
-    let mut startup_conflict = store.conflict.clone();
-    if startup_conflict.len() > 1
-        && let Some((merged, conflicts)) = store.try_merge_conflict()
-    {
-        initial_browser.catalog = merged.catalog;
-        initial_browser.table = merged.preferences.table;
-        initial_browser.store_status =
-            "Independent changes were merged in the working configuration. Save to write the result."
-                .into();
-        initial_browser.error = if conflicts.is_empty() {
-            String::new()
-        } else {
-            "Resolve each conflicting field. Save writes the merged revision.".into()
-        };
-        if conflicts.is_empty()
-            && store
-                .pending_merge
-                .as_ref()
-                .is_none_or(|pending| pending.remaining.is_empty())
-        {
-            startup_conflict.clear();
-            store.conflict.clear();
-        }
-        refresh_dirty(&mut initial_browser, &store, state.get().theme);
-    } else if startup_conflict.len() > 1 {
-        initial_browser.error =
-            "A common ancestor is missing or the branches conflict. Choose a version or postpone."
-                .into();
-    }
+    apply_conflict_merge(&mut initial_browser, &mut store, state.get().theme);
     let browser = Rc::new(RefCell::new(initial_browser));
     let store = Rc::new(RefCell::new(store));
     let runtime = Rc::new(RefCell::new(SaveRuntime::new()));
@@ -1532,7 +1787,13 @@ fn run(language: Language) -> Result<(), slint::PlatformError> {
         &store.borrow().local_dir,
         store.borrow().local.session_log,
     )));
+    {
+        let mut runtime = runtime.borrow_mut();
+        runtime.session_log = Some(Rc::clone(&session_log));
+    }
     let log_window = LogWindow::new()?;
+    runtime.borrow_mut().log_window = Some(log_window.as_weak());
+    note_conflict_in_log(&browser.borrow(), &store.borrow(), &runtime);
     log_window.set_dark_theme(state.get().theme == Theme::Dark);
     refresh_log_window(&log_window, &session_log.borrow(), language);
     {
@@ -1702,22 +1963,6 @@ fn run(language: Language) -> Result<(), slint::PlatformError> {
         });
     }
     update_browser(&window, &browser.borrow());
-    if startup_conflict.len() > 1 {
-        if store.borrow().pending_merge.is_some() {
-            fill_conflict_fields(&window, &store.borrow());
-        } else {
-            window.set_conflict_choices(ModelRc::new(VecModel::from(
-                startup_conflict
-                    .iter()
-                    .map(|item| slint::SharedString::from(item.label.clone()))
-                    .collect::<Vec<_>>(),
-            )));
-        }
-        window.set_conflict_index(0);
-        window.set_dialog_kind(11);
-    } else {
-        offer_foreign_files(&window, &store.borrow());
-    }
     {
         let weak = window.as_weak();
         let browser_conflict = Rc::clone(&browser);
@@ -1726,7 +1971,7 @@ fn run(language: Language) -> Result<(), slint::PlatformError> {
         let runtime_conflict = Rc::clone(&runtime);
         window.on_resolve_conflict(move || {
             if let Some(window) = weak.upgrade() {
-                if runtime_conflict.borrow().busy() {
+                if runtime_conflict.borrow().blocks_conflict_resolution() {
                     return;
                 }
                 let index = window.get_conflict_index().max(0) as usize;
@@ -1739,7 +1984,13 @@ fn run(language: Language) -> Result<(), slint::PlatformError> {
                             browser.catalog = pending.catalog;
                             browser.store_status = "Independent changes were merged in the working configuration. Save to write the result.".into();
                             browser.error.clear();
+                            browser.conflict_postponed = false;
                             refresh_dirty(&mut browser, &store, state_conflict.get().theme);
+                            session_record(
+                                &runtime_conflict,
+                                browser.language,
+                                "Independent changes were merged in the working configuration. Save to write the result.",
+                            );
                             window.set_dialog_kind(0);
                             update_browser(&window, &browser);
                         }
@@ -1772,8 +2023,31 @@ fn run(language: Language) -> Result<(), slint::PlatformError> {
                             let mut browser = browser_conflict.borrow_mut();
                             browser.catalog = catalog;
                             browser.error.clear();
+                            browser.conflict_postponed = false;
                             fill_conflict_fields(&window, &store);
                             refresh_dirty(&mut browser, &store, state_conflict.get().theme);
+                            let action = match choice {
+                                lazarus_core::ConflictChoice::Right => "the right value",
+                                lazarus_core::ConflictChoice::KeepBoth => "keeping both values",
+                                lazarus_core::ConflictChoice::AcceptDelete => "accepting deletion",
+                                lazarus_core::ConflictChoice::KeepObject => "keeping the changed object",
+                                lazarus_core::ConflictChoice::Left => "the left value",
+                            };
+                            session_record(
+                                &runtime_conflict,
+                                browser.language,
+                                &format!(
+                                    "Configuration conflict field resolved: {} / {} by {action}.",
+                                    conflict.object, conflict.field
+                                ),
+                            );
+                            if store.unresolved_conflicts().is_empty() {
+                                session_record(
+                                    &runtime_conflict,
+                                    browser.language,
+                                    "Independent changes were merged in the working configuration. Save to write the result.",
+                                );
+                            }
                             update_browser(&window, &browser);
                         }
                         None => {
@@ -1803,11 +2077,27 @@ fn run(language: Language) -> Result<(), slint::PlatformError> {
                     refresh_dirty(&mut browser, &store, next.theme);
                     browser.store_status = store.status.clone();
                     browser.error = "".into();
+                    browser.conflict_postponed = false;
+                    session_record(
+                        &runtime_conflict,
+                        browser.language,
+                        &format!(
+                            "Configuration conflict resolved by choosing version {} from {} saved at {}. Save writes the resolving revision.",
+                            storage::short_id(choice.revision_id),
+                            choice.loaded.origin_name,
+                            storage::format_unix_utc(choice.loaded.saved_at_unix)
+                        ),
+                    );
                     window.set_dialog_kind(0);
                     update_browser(&window, &browser);
                 }
             }
         });
+    }
+    if store.borrow().needs_conflict_resolution() {
+        open_conflict_dialog(&window, &store.borrow());
+    } else {
+        offer_foreign_files(&window, &store.borrow());
     }
     {
         let weak = window.as_weak();
@@ -2601,7 +2891,11 @@ fn run(language: Language) -> Result<(), slint::PlatformError> {
             slint::TimerMode::Repeated,
             std::time::Duration::from_secs(3),
             move || {
-                if ui_poll.window.upgrade().is_none() {
+                let Some(window) = ui_poll.window.upgrade() else {
+                    return;
+                };
+                if window.get_dialog_kind() == 11 {
+                    maybe_autosave(&ui_poll);
                     return;
                 }
                 if !ui_poll.store.borrow().locked {
@@ -2802,11 +3096,25 @@ fn install_network_editor(
     let weak = window.as_weak();
     let interrupted = Rc::clone(&interrupted_dialog);
     let pending_cancel = Rc::clone(recipient_pending);
+    let browser_cancel = Rc::clone(browser);
+    let runtime_cancel = Rc::clone(runtime);
     window.on_cancel_dialog(move || {
         if let Some(window) = weak.upgrade() {
             let kind = window.get_dialog_kind();
             if kind != 5 {
                 pending_cancel.borrow_mut().take();
+            }
+            if kind == 11 {
+                let language = {
+                    let mut browser = browser_cancel.borrow_mut();
+                    browser.conflict_postponed = true;
+                    browser.language
+                };
+                session_record(
+                    &runtime_cancel,
+                    language,
+                    "Configuration conflict postponed.",
+                );
             }
             window.set_dialog_kind(if kind == 5 { interrupted.get() } else { 0 });
         }
@@ -3182,6 +3490,23 @@ fn translate_log_message(language: Language, message: &str) -> String {
     }
     let mut translated = message.to_owned();
     for source in [
+        "Configuration conflict appeared: ",
+        "Configuration conflict postponed.",
+        "Configuration conflict resolved by choosing version ",
+        " saved at ",
+        ". Save writes the resolving revision.",
+        "Configuration conflict field resolved: ",
+        " by the left value.",
+        " by the right value.",
+        " by keeping both values.",
+        " by accepting deletion.",
+        " by keeping the changed object.",
+        "Independent changes were merged in the working configuration. Save to write the result.",
+        "Configuration saved. Revision ",
+        "Configuration save was cancelled.",
+        "Configuration save failed: ",
+        " from ",
+        " at ",
         "Wait cancelled. The client was not started.",
         "The client was started.",
         "Select a computer before connecting.",

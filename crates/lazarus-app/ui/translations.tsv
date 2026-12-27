@@ -262,7 +262,8 @@ Conflicting configurations from different computers were kept. Choose a version.
 A temporary, damaged or conflict file was ignored. Loaded a compatible copy.	Временный, повреждённый или конфликтный файл пропущен. Загружена совместимая копия.
 Conflict kept. Selected version 	Конфликт сохранён. Выбрана версия 
 Configuration conflict	Конфликт конфигурации
-Different computers changed the configuration independently. Both versions were kept. Choose which version to continue from. The other file will not be deleted.	Разные компьютеры независимо изменили конфигурацию. Обе версии сохранены. Выберите, с какой продолжить. Другой файл не будет удалён.
+Different computers changed the configuration independently. Both versions were kept. Choose which version to continue from. The other file will not be deleted. After you choose, save the configuration with the floppy button or Ctrl+S. Until that write, the resolution is not stored on disk.	Разные компьютеры независимо изменили конфигурацию. Обе версии сохранены. Выберите, с какой продолжить. Другой файл не будет удалён. После выбора сохраните конфигурацию кнопкой дискеты или Ctrl+S. Пока запись не выполнена, разрешение конфликта на диск не попадает.
+Save time is shown as a hint. Lazarus does not choose a version by the clock.	Время сохранения показано для ориентира. Lazarus не выбирает версию по часам.
 Conflicting version	Конфликтующая версия
 Use selected version	Использовать выбранную версию
 Connect	Подключиться
@@ -622,4 +623,20 @@ MobaXterm	MobaXterm
 Add an address on the Addresses tab before using RDP or SSH.	Сначала добавьте адрес на вкладке «Адреса и WoL», затем используйте RDP или SSH.
 PuTTY, KiTTY, RuTTY or another compatible client; empty for automatic detection	PuTTY, KiTTY, RuTTY или другой совместимый клиент; пусто — автоматическое определение
 PuTTY, KiTTY, RuTTY and other compatible clients use this one path and the same command line.	PuTTY, KiTTY, RuTTY и другие совместимые клиенты используют этот один путь и одну командную строку.
+Configuration conflict appeared: 	Возник конфликт конфигурации: 
+Configuration conflict postponed.	Разрешение конфликта конфигурации отложено.
+Configuration conflict resolved by choosing version 	Конфликт конфигурации разрешён выбором версии 
+ saved at 	, сохранена 
+. Save writes the resolving revision.	. Запись разрешения выполняется сохранением.
+Configuration conflict field resolved: 	Разрешено поле конфликта конфигурации: 
+ by the left value.	 выбором левого значения.
+ by the right value.	 выбором правого значения.
+ by keeping both values.	 сохранением обоих значений.
+ by accepting deletion.	 принятием удаления.
+ by keeping the changed object.	 сохранением изменённого объекта.
+Configuration saved. Revision 	Конфигурация сохранена. Ревизия 
+Configuration save was cancelled.	Сохранение конфигурации отменено.
+Configuration save failed: 	Сохранение конфигурации не удалось: 
+ from 	 от 
+ at 	 в 
 

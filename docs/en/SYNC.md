@@ -25,7 +25,14 @@ keep both addresses, accept a deletion, postpone or cancel. Conflicting source
 files stay until a successful save.
 
 The saved revision lists both parents, so a resolved conflict should not return.
-If no common ancestor exists, Lazarus does not merge automatically.
+If no common ancestor exists, Lazarus does not merge automatically. The
+version list shows the computer name and the save date and time. The time
+helps compare the copies, but the user still chooses: the conflict is decided
+by `parent_ids`, not by the clock. After a version is chosen, save the
+configuration with the floppy button or Ctrl+S, even if the chosen copy was
+already open. Until that write, the resolution is not stored on disk. After
+an encrypted configuration is unlocked, this dialog opens on its own. A
+postponed conflict opens again from Save or Ctrl+S.
 
 Three or more independent heads are merged in sequence. Conflict-free steps
 continue automatically. A chosen secret is kept when the next head is merged.

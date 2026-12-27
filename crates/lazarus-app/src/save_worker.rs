@@ -114,7 +114,9 @@ pub fn spawn(
             StoreOpKind::CheckExternal => Ok(()),
         };
         let notice = if kind == StoreOpKind::CheckExternal {
-            store.external_change()
+            let notice = store.external_change();
+            store.refresh_conflict_choices();
+            notice
         } else {
             None
         };

@@ -2411,7 +2411,7 @@ dependencies = [
 
 [[package]]
 name = "lazarus-app"
-version = "0.1.16"
+version = "0.1.20"
 dependencies = [
  "lazarus-core",
  "serde",
@@ -2424,7 +2424,7 @@ dependencies = [
 
 [[package]]
 name = "lazarus-core"
-version = "0.1.16"
+version = "0.1.20"
 dependencies = [
  "aes-gcm",
  "argon2",
