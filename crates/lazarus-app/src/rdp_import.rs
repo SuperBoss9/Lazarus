@@ -160,7 +160,21 @@ pub fn parse_rdp(text: &str) -> ImportedRdp {
     } else {
         DisplayMode::Fullscreen
     };
+    if matches!(
+        imported.settings.display,
+        DisplayMode::WindowedAuto { .. } | DisplayMode::Windowed { .. }
+    ) {
+        imported.settings.smart_sizing = flag(&mut values, "smart sizing");
+    }
     imported.settings.auth = RdpAuth::Ask;
+    for line in crate::rdp::DISABLED_REDIRECTIONS {
+        let mut parts = line.splitn(3, ':');
+        if let (Some(key), Some(_), Some(off)) = (parts.next(), parts.next(), parts.next())
+            && values.get(key).is_some_and(|value| value == off)
+        {
+            values.remove(key);
+        }
+    }
     for key in values.keys() {
         imported.skipped.push(key.clone());
     }
@@ -292,5 +306,28 @@ gatewayhostname:s:gw.example\r\n";
         );
         assert!(body.contains("full address:s:192.0.2.10"));
         assert!(!body.to_ascii_lowercase().contains("password"));
+        let imported = parse_rdp(&body);
+        assert!(!imported.skipped.iter().any(|key| key == "redirectwebauthn"));
+        let enabled = parse_rdp("full address:s:192.0.2.10\r\nredirectwebauthn:i:1\r\n");
+        assert!(enabled.skipped.iter().any(|key| key == "redirectwebauthn"));
+    }
+
+    #[test]
+    fn smart_sizing_roundtrips_for_windowed_profiles() {
+        let host = Host::parse("192.0.2.10").unwrap();
+        let settings = RdpSettings {
+            display: DisplayMode::Windowed {
+                width: 1920,
+                height: 1080,
+                dynamic_resolution: false,
+            },
+            smart_sizing: true,
+            ..RdpSettings::default()
+        };
+        let body = export_rdp(&host, Port::new(3389).unwrap(), &settings, "", "");
+        let imported = parse_rdp(&body);
+        assert!(imported.settings.smart_sizing);
+        assert_eq!(imported.settings.display, settings.display);
+        assert!(!imported.skipped.iter().any(|key| key == "smart sizing"));
     }
 }

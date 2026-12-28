@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.1.23 — 28.12.2026
+
+- Repeated saves on one computer no longer cause a false configuration
+  conflict with an older file from another computer. Each save keeps a
+  direct link to the other computers' revisions it already includes.
+
+## 0.1.22 — 28.12.2026
+
+- Windowed RDP profiles can scale the session image to fit the window
+  (`smart sizing`). The option is stored in the profile and kept by `.rdp`
+  import and export.
+- The profile editor and documentation explain that mstsc updates the
+  resolution only in full screen.
+
+## 0.1.21 — 28.12.2026
+
+- Automatic maximum work area now opens a maximized RDP window sized to the
+  monitor that holds Lazarus, instead of the mstsc 800×600 fallback.
+- RDP files disable redirections that Lazarus does not offer, including
+  WebAuthn. The profile editor explains that Windows may ask again to
+  confirm the selected redirections.
+- Nested groups in the connection profile editor use the same spacing as
+  the rest of the form.
+
 ## 0.1.20 — 27.12.2026
 
 - The saved footer shows the configuration time in this computer's local

@@ -58,6 +58,8 @@ Automatic maximum work area	Автоматический максимальны�
 Width	Ширина
 Height	Высота
 Dynamic resolution preference	Предпочитать динамическое разрешение
+Scale the image to fit the window	Масштабировать изображение под размер окна
+mstsc updates the resolution only in full screen. In a window the session keeps its initial resolution; scaling fits the whole image into a smaller window.	mstsc меняет разрешение только в полноэкранном режиме. В окне сеанс сохраняет начальное разрешение, а масштабирование целиком вписывает изображение в уменьшенное окно.
 Portable monitor labels, one per line (not physical indices)	Переносимые метки мониторов, по одной в строке (не физические индексы)
 Monitor labels	Метки мониторов
 Slow link	Медленный канал
@@ -67,6 +69,7 @@ Clipboard	Буфер обмена
 Printers	Принтеры
 Drives	Диски
 Smart cards	Смарт-карты
+Windows may ask again to confirm the selected redirections in its RDP security warning. Lazarus does not bypass that warning.	Windows может повторно запросить подтверждение выбранных перенаправлений в своём предупреждении безопасности RDP. Lazarus не обходит это предупреждение.
 SSH client	Клиент SSH
 HTTP(S) URL without secrets	HTTP(S) URL без секретов
 This protocol stores its own URL, not an address reference. Never put passwords or tokens in the URL.	Этот протокол хранит собственный URL, а не ссылку на адрес. Не вводите пароли или токены в URL.
@@ -277,6 +280,7 @@ The default profile is not an RDP profile.	Профиль по умолчани�
 The RDP profile address is missing.	В профиле RDP отсутствует адрес.
 Selected RDP monitors must be numeric IDs from mstsc /l on this computer.	Выбранные мониторы RDP должны быть числовыми ID из mstsc /l на этом компьютере.
 The Windows RDP client mstsc.exe was not found.	Клиент Windows RDP mstsc.exe не найден.
+Could not determine the local work area for the RDP window.	Не удалось определить размер рабочей области для окна RDP.
 Could not start the Windows RDP client.	Не удалось запустить клиент Windows RDP.
 Could not start the external client.	Не удалось запустить внешний клиент.
 This client mode has no confirmed launch method and stays unavailable.	Для этого режима клиента нет подтверждённого способа запуска, он остаётся недоступным.

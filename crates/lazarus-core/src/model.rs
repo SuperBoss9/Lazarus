@@ -256,7 +256,7 @@ impl ComputerDraft {
 pub enum DisplayMode {
     #[default]
     Fullscreen,
-    /// Windowed with the largest available local work area. Resolved by a future adapter.
+    /// Windowed with the largest available local work area. Resolved at launch.
     WindowedAuto {
         dynamic_resolution: bool,
     },
@@ -284,6 +284,8 @@ pub enum RdpAuth {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RdpSettings {
     pub display: DisplayMode,
+    /// Scale the session image to fit a windowed RDP client.
+    pub smart_sizing: bool,
     pub slow_link: bool,
     pub audio: bool,
     pub clipboard: bool,

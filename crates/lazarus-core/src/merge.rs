@@ -1270,6 +1270,17 @@ fn merge_target(
                     &left_settings.display,
                     &right_settings.display,
                 ),
+                smart_sizing: pick_debug(
+                    ctx,
+                    "",
+                    computer,
+                    &id.to_string(),
+                    "profile",
+                    "smart_sizing",
+                    &base_settings.smart_sizing,
+                    &left_settings.smart_sizing,
+                    &right_settings.smart_sizing,
+                ),
                 slow_link: pick_debug(
                     ctx,
                     "",
@@ -1510,8 +1521,8 @@ fn copy_field(
                 "account" => data.account = from.data().account,
                 "computer" => data.computer = from.data().computer,
                 "target" => data.target = from.data().target.clone(),
-                "address" | "port" | "display" | "auth" | "slow_link" | "audio" | "clipboard"
-                | "printers" | "drives" | "smart_cards" => {
+                "address" | "port" | "display" | "auth" | "smart_sizing" | "slow_link"
+                | "audio" | "clipboard" | "printers" | "drives" | "smart_cards" => {
                     copy_rdp_field(&mut data.target, &from.data().target, &conflict.field)?;
                 }
                 other => return Err(format!("unsupported profile field {other}")),
@@ -1551,6 +1562,7 @@ fn copy_rdp_field(
                 "port" => *port = *from_port,
                 "display" => settings.display = from_settings.display.clone(),
                 "auth" => settings.auth = from_settings.auth,
+                "smart_sizing" => settings.smart_sizing = from_settings.smart_sizing,
                 "slow_link" => settings.slow_link = from_settings.slow_link,
                 "audio" => settings.audio = from_settings.audio,
                 "clipboard" => settings.clipboard = from_settings.clipboard,
@@ -2929,6 +2941,7 @@ mod tests {
             *address = second_id;
             *port = Port::new(3390).unwrap();
             settings.clipboard = true;
+            settings.smart_sizing = true;
             settings.display = DisplayMode::WindowedAuto {
                 dynamic_resolution: false,
             };
@@ -2989,6 +3002,7 @@ mod tests {
                 assert_eq!(*address, third_id);
                 assert_eq!(port.get(), 3390);
                 assert!(settings.audio);
+                assert!(settings.smart_sizing);
                 assert_eq!(settings.display, DisplayMode::AllMonitors);
             }
             _ => panic!("expected rdp"),

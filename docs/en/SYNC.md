@@ -13,7 +13,11 @@ overwriting each other. Each computer writes its own origin file. `config/histor
 head and up to two ancestors per branch; unreachable revisions are deleted on
 the next save. The history folder syncs with `config/` because causal revision
 selection and history recovery need it; without it two branches can look
-independent and produce a false conflict.
+independent and produce a false conflict. Each save keeps a direct
+`parent_ids` link to other computers' files that are already part of its
+history, so pruning does not turn an old file from another computer into a
+false conflict. If an older version already produced such a conflict, choose
+the wanted version once and save.
 Revision choice is causal. If two branches share an ancestor, Lazarus merges
 objects by UUID. Independent additions, different objects, different fields and
 identical edits merge automatically in the working copy. The result is written

@@ -12,6 +12,8 @@ check uses the profile that was started. If one port is open and another is
 not, the card shows the last check.
 A wrong master password is not treated as file corruption.
 RDP still asks for a password unless Windows credentials already exist.
+If RDP asks again about redirections, that is the Windows security warning for
+unsigned `.rdp` files. Select the items you need in the Windows dialog.
 Confirm the first SSH host-key fingerprint before a saved Lazarus password or
 an internal Wake-on-LAN SSH operation. A changed key blocks the operation.
 Interactive SSH without a saved password, PuTTY, PuTTY clones and MobaXterm

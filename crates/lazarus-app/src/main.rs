@@ -16,6 +16,7 @@ mod probe;
 mod profile_editor;
 mod protocols;
 mod rdp;
+mod rdp_display;
 mod rdp_import;
 mod remote_wake;
 mod repository_url;
@@ -3311,11 +3312,14 @@ fn launch_plan(plan: &LaunchPlan, store: &storage::Store) -> Result<(), rdp::Lau
     };
     match prepared {
         protocols::PreparedLaunch::Rdp => {
-            let rdp = if plan.explicit_profile {
+            let mut rdp = if plan.explicit_profile {
                 rdp::prepare_profile_rdp(&plan.catalog, plan.computer, plan.profile)?
             } else {
                 rdp::prepare_default_rdp(&plan.catalog, plan.computer)?
             };
+            if rdp.auto_size {
+                rdp.resolve_auto_size(rdp_display::current_work_area()?)?;
+            }
             launch::launch_rdp(&store.local_dir, &store.local, &rdp)
         }
         other => {

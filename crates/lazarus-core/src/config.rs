@@ -389,6 +389,8 @@ enum TargetDto {
         address: String,
         port: u16,
         display: DisplayDto,
+        #[serde(default, skip_serializing_if = "is_false")]
+        smart_sizing: bool,
         slow_link: bool,
         audio: bool,
         clipboard: bool,
@@ -892,6 +894,7 @@ impl TargetDto {
                 address: address.to_string(),
                 port: port.get(),
                 display: DisplayDto::from_mode(&settings.display),
+                smart_sizing: settings.smart_sizing,
                 slow_link: settings.slow_link,
                 audio: settings.audio,
                 clipboard: settings.clipboard,
@@ -937,6 +940,7 @@ impl TargetDto {
                 address,
                 port,
                 display,
+                smart_sizing,
                 slow_link,
                 audio,
                 clipboard,
@@ -949,6 +953,7 @@ impl TargetDto {
                 port: Port::new(port)?,
                 settings: RdpSettings {
                     display: display.into_mode()?,
+                    smart_sizing,
                     slow_link,
                     audio,
                     clipboard,
@@ -1246,6 +1251,28 @@ mod tests {
             decode_config(&future),
             Err(ConfigError::UnsupportedSchema(99) | ConfigError::Integrity)
         ));
+    }
+
+    #[test]
+    fn rdp_smart_sizing_roundtrips_and_defaults_off() {
+        let target = |smart_sizing| ProfileTarget::Rdp {
+            address: AddressId::random(),
+            port: Port::new(3389).unwrap(),
+            settings: RdpSettings {
+                display: DisplayMode::WindowedAuto {
+                    dynamic_resolution: false,
+                },
+                smart_sizing,
+                ..RdpSettings::default()
+            },
+        };
+        for smart_sizing in [false, true] {
+            let original = target(smart_sizing);
+            let json = serde_json::to_string(&TargetDto::from_target(&original)).unwrap();
+            assert_eq!(json.contains("smart_sizing"), smart_sizing);
+            let dto: TargetDto = serde_json::from_str(&json).unwrap();
+            assert_eq!(dto.into_target().unwrap(), original);
+        }
     }
 
     #[test]

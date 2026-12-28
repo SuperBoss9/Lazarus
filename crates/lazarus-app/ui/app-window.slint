@@ -264,6 +264,7 @@ export component AppWindow inherits Window {
     in-out property <int> profile-display;
     in-out property <bool> profile-auto-size;
     in-out property <bool> profile-dynamic;
+    in-out property <bool> profile-smart-sizing;
     in-out property <string> profile-width;
     in-out property <string> profile-height;
     in-out property <string> profile-monitors;
@@ -878,6 +879,7 @@ export component AppWindow inherits Window {
                                 Text { text: @tr("Linked account"); color: AppTheme.ink; }
                                 EditorChoice { model: root.profile-accounts; current-index <=> root.profile-account; accessible-label: @tr("Linked account"); }
                                 if root.profile-protocol <= 1: VerticalLayout {
+                                    spacing: 10px;
                                     Text { text: @tr("Computer address"); color: AppTheme.ink; }
                                     if root.profile-addresses.length == 0: Text { text: @tr("Add an address on the Addresses tab before using RDP or SSH."); color: AppTheme.muted; wrap: word-wrap; }
                                     if root.profile-addresses.length > 0: EditorChoice { model: root.profile-addresses; current-index <=> root.profile-address; accessible-label: @tr("Computer address"); }
@@ -889,16 +891,21 @@ export component AppWindow inherits Window {
                                     SectionTitle { text: @tr("Display mode"); color: AppTheme.ink; }
                                     EditorChoice { model: [@tr("Fullscreen (local resolution)"), @tr("Windowed"), @tr("All monitors"), @tr("Selected monitor labels")]; current-index <=> root.profile-display; accessible-label: @tr("Display mode"); }
                                     if root.profile-display == 1: VerticalLayout {
+                                        spacing: 10px;
                                         CheckBox { text: @tr("Automatic maximum work area"); checked <=> root.profile-auto-size; }
                                         if !root.profile-auto-size: HorizontalLayout {
+                                            spacing: 8px;
                                             Text { text: @tr("Width"); color: AppTheme.ink; vertical-alignment: center; }
                                             EditorField { text <=> root.profile-width; accessible-label: @tr("Width"); }
                                             Text { text: @tr("Height"); color: AppTheme.ink; vertical-alignment: center; }
                                             EditorField { text <=> root.profile-height; accessible-label: @tr("Height"); }
                                         }
+                                        CheckBox { text: @tr("Scale the image to fit the window"); checked <=> root.profile-smart-sizing; }
                                         CheckBox { text: @tr("Dynamic resolution preference"); checked <=> root.profile-dynamic; }
+                                        Text { text: @tr("mstsc updates the resolution only in full screen. In a window the session keeps its initial resolution; scaling fits the whole image into a smaller window."); color: AppTheme.muted; wrap: word-wrap; }
                                     }
                                     if root.profile-display == 3: VerticalLayout {
+                                        spacing: 10px;
                                         Text { text: @tr("Portable monitor labels, one per line (not physical indices)"); color: AppTheme.muted; wrap: word-wrap; }
                                         EditorText { text <=> root.profile-monitors;  accessible-label: @tr("Monitor labels"); }
                                     }
@@ -909,11 +916,13 @@ export component AppWindow inherits Window {
                                     CheckBox { text: @tr("Printers"); checked <=> root.profile-printers; }
                                     CheckBox { text: @tr("Drives"); checked <=> root.profile-drives; }
                                     CheckBox { text: @tr("Smart cards"); checked <=> root.profile-smart-cards; }
+                                    Text { text: @tr("Windows may ask again to confirm the selected redirections in its RDP security warning. Lazarus does not bypass that warning."); color: AppTheme.muted; wrap: word-wrap; }
                                     Text { text: @tr("RDP authentication"); color: AppTheme.ink; }
                                     EditorChoice { model: [@tr("Use saved Windows credentials"), @tr("Ask for a password"), @tr("Use saved Lazarus password")]; current-index <=> root.profile-auth; accessible-label: @tr("RDP authentication"); }
                                     Text { text: @tr("Ask for a password: mstsc prompts. Use saved Windows credentials: mstsc reuses TERMSRV entries and does not force another prompt. Use saved Lazarus password: Lazarus does not put the password in the RDP file; mstsc asks unless matching Windows credentials already exist. Server identity checks stay enabled."); color: AppTheme.muted; wrap: word-wrap; }
                                 }
                                 if root.profile-protocol == 1: VerticalLayout {
+                                    spacing: 10px;
                                     Text { text: @tr("SSH client"); color: AppTheme.ink; }
                                     EditorChoice { model: ["OpenSSH", "Windows Terminal", @tr("PuTTY-compatible client"), "MobaXterm"]; current-index <=> root.profile-client; accessible-label: @tr("SSH client"); }
                                     if root.profile-client == 0: Text { text: @tr("Interactive SSH keeps the normal terminal. A saved Lazarus password is sent through a local askpass channel. Keys and the SSH agent stay with OpenSSH. Host key checks stay enabled."); color: AppTheme.muted; wrap: word-wrap; }
@@ -921,16 +930,19 @@ export component AppWindow inherits Window {
                                     if root.profile-client > 1: Text { text: @tr("PuTTY, its clones and MobaXterm do not receive a saved Lazarus password. The client asks for sign-in and checks the host key itself."); color: AppTheme.muted; wrap: word-wrap; }
                                 }
                                 if root.profile-protocol == 2 || root.profile-protocol == 3: VerticalLayout {
+                                    spacing: 10px;
                                     Text { text: @tr("HTTP(S) URL without secrets"); color: AppTheme.ink; }
                                     EditorField { text <=> root.profile-url; accessible-label: @tr("HTTP(S) URL without secrets"); }
                                     Text { text: @tr("This protocol stores its own URL, not an address reference. Never put passwords or tokens in the URL."); color: AppTheme.muted; wrap: word-wrap; }
                                 }
                                 if root.profile-protocol == 3: VerticalLayout {
+                                    spacing: 10px;
                                     Text { text: @tr("TailRemote client preference"); color: AppTheme.ink; }
                                     EditorChoice { model: [@tr("Default browser"), @tr("Selected browser (local preference)"), @tr("Browser app window"), @tr("Native viewer (unverified)")]; current-index <=> root.profile-client; accessible-label: @tr("TailRemote client preference"); }
                                     Text { text: @tr("Browser and app launch for TailRemote is not fully verified. Native viewer arguments are not verified."); color: AppTheme.muted; wrap: word-wrap; }
                                 }
                                 if root.profile-protocol == 4: VerticalLayout {
+                                    spacing: 10px;
                                     Text { text: @tr("TwinDesk peer"); color: AppTheme.ink; }
                                     EditorField { text <=> root.profile-peer; accessible-label: @tr("TwinDesk peer"); }
                                     Text { text: @tr("Peer-directed launch is unverified. Only the peer label is stored; no command arguments or passwords."); color: AppTheme.muted; wrap: word-wrap; }

@@ -150,6 +150,7 @@ fn read(w: &AppWindow, s: &Session) -> Result<ProfileDraft> {
                             .collect(),
                     ),
                 },
+                smart_sizing: w.get_profile_display() == 1 && w.get_profile_smart_sizing(),
                 slow_link: w.get_profile_slow(),
                 audio: w.get_profile_audio(),
                 clipboard: w.get_profile_clipboard(),
@@ -241,6 +242,7 @@ fn load(w: &AppWindow, s: &Session, id: Option<ProfileId>, none_label: &str) -> 
     w.set_profile_width("1280".into());
     w.set_profile_height("720".into());
     w.set_profile_monitors("".into());
+    w.set_profile_smart_sizing(false);
     w.set_profile_slow(false);
     w.set_profile_audio(false);
     w.set_profile_clipboard(false);
@@ -288,6 +290,7 @@ fn load(w: &AppWindow, s: &Session, id: Option<ProfileId>, none_label: &str) -> 
                         w.set_profile_monitors(labels.join("\n").into());
                     }
                 }
+                w.set_profile_smart_sizing(settings.smart_sizing);
                 w.set_profile_slow(settings.slow_link);
                 w.set_profile_audio(settings.audio);
                 w.set_profile_clipboard(settings.clipboard);

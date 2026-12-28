@@ -25,5 +25,21 @@ lives outside the Lazarus encrypted container. An existing entry is not
 overwritten without the confirmation box. Lazarus does not delete credentials
 it did not create.
 
+Automatic maximum work area is resolved at launch. The RDP window opens
+maximized on the monitor that holds Lazarus, and the session resolution matches
+the client area of that window. `.rdp` export does not write this size. To cap
+the resolution, clear this option and enter the width and height manually.
+
+`mstsc` updates the resolution on the fly only in full screen. In a window the
+session keeps its initial resolution even with dynamic resolution enabled.
+Scale the image to fit the window (`smart sizing`) fits the whole image into a
+smaller window instead of showing scroll bars.
+
+Since the April 2026 Windows update, `mstsc` shows a security warning for an
+unsigned `.rdp` file and asks again to confirm each requested redirection.
+Lazarus writes the selected settings to the file and does not bypass that
+warning. Redirections that the profile does not offer (WebAuthn, COM ports,
+cameras, microphone and other devices) are explicitly disabled.
+
 Server identity checks stay enabled. Export writes `.rdp` without secrets.
 There is no embedded RDP client.

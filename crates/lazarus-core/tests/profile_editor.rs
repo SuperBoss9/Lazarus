@@ -31,6 +31,7 @@ fn all_profile_settings_roundtrip_and_default_deletion_are_atomic() {
             port: Port::new(3390).unwrap(),
             settings: RdpSettings {
                 display,
+                smart_sizing: true,
                 slow_link: true,
                 audio: true,
                 clipboard: true,

@@ -127,6 +127,8 @@ pub struct Store {
     pub conflict: Vec<ConflictChoice>,
     pub pending_merge: Option<PendingMerge>,
     resolve_parents: Vec<Uuid>,
+    /// Parent links of revisions that were authenticated or written by this store.
+    known_links: std::cell::RefCell<HashMap<Uuid, Vec<Uuid>>>,
     last_catalog: Option<Catalog>,
     last_secrets: Vec<SecretRecord>,
     last_language: Option<Language>,
@@ -231,6 +233,7 @@ impl Store {
             conflict: Vec::new(),
             pending_merge: None,
             resolve_parents: Vec::new(),
+            known_links: std::cell::RefCell::new(HashMap::new()),
             last_catalog: None,
             last_secrets: Vec::new(),
             last_language: None,
@@ -326,6 +329,8 @@ impl Store {
             return None;
         }
         let scanned = scan_candidates(&self.data_dir, self.password.as_deref(), self.encrypted);
+        self.known_links.borrow_mut().clear();
+        self.remember_links(&scanned.valid);
         self.foreign_files = scanned.foreign.clone();
         if scanned.corrupt_kept {
             self.load_error = Some("corrupt".into());
@@ -697,6 +702,7 @@ impl Store {
             return self.needs_conflict_resolution();
         }
         let scanned = scan_candidates(&self.data_dir, self.password.as_deref(), self.encrypted);
+        self.remember_links(&scanned.valid);
         let mut valid = scanned.valid;
         if let Some(workspace) = preferred_workspace(&valid, &self.local.origin_id) {
             valid.retain(|item| item.loaded.workspace_id == workspace);
@@ -841,6 +847,7 @@ impl Store {
         } else {
             self.resolve_parents.clone()
         };
+        self.carry_absorbed_peers(&mut parents);
         parents.sort();
         parents.dedup();
         let counter = self.revision_counter.saturating_add(1);
@@ -899,6 +906,9 @@ impl Store {
         };
         self.revision_id = Some(loaded.revision_id);
         self.revision_counter = loaded.revision_counter;
+        self.known_links
+            .borrow_mut()
+            .insert(loaded.revision_id, loaded.parent_ids.clone());
         write_journal(
             &self.local_dir,
             &format!(
@@ -997,6 +1007,7 @@ impl Store {
             return self.scan_notice.borrow().clone();
         }
         let scanned = scan_candidates(&self.data_dir, self.password.as_deref(), self.encrypted);
+        self.remember_links(&scanned.valid);
         let notice = if scanned.scan_limited {
             Some(
                 "Too many configuration files were found. Extra files were not loaded. Unsaved work was kept."
@@ -1233,6 +1244,7 @@ impl Store {
         self.conflict = saved.conflict.clone();
         self.pending_merge = saved.pending_merge.clone();
         self.resolve_parents = saved.resolve_parents.clone();
+        *self.known_links.borrow_mut() = saved.known_links.borrow().clone();
         self.last_catalog = saved.last_catalog.clone();
         self.last_secrets = saved.last_secrets.clone();
         self.last_language = saved.last_language;
@@ -1319,6 +1331,126 @@ impl Store {
         self.last_table = Some(loaded.preferences.table);
         self.last_saved_at = Some(loaded.saved_at_unix);
         self.last_saved_origin = Some(loaded.origin_name.clone());
+    }
+
+    fn remember_links(&self, candidates: &[Candidate]) {
+        let mut links = self.known_links.borrow_mut();
+        for item in candidates {
+            links.insert(item.loaded.revision_id, item.loaded.parent_ids.clone());
+        }
+    }
+
+    /// Keeps a direct parent link to every other origin revision that the new revision
+    /// descends from, so pruning `history/` cannot turn it into an independent head.
+    fn carry_absorbed_peers(&self, parents: &mut Vec<Uuid>) {
+        if parents.is_empty() {
+            return;
+        }
+        let own = origin_write_path(&self.data_dir, &self.local, self.encrypted);
+        let files = origin_revision_files(&self.data_dir, self.encrypted);
+        let own_backup = backup_path(&own);
+        let mut peers: HashSet<Uuid> = files
+            .iter()
+            .filter(|file| {
+                file.path != own && file.path != own_backup && file.workspace == self.workspace_id
+            })
+            .filter(|file| {
+                let name = file
+                    .path
+                    .file_name()
+                    .map(|value| value.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                match name.strip_suffix(".bak") {
+                    Some(current) => {
+                        let current = file.path.with_file_name(current);
+                        !files.iter().any(|other| other.path == current)
+                    }
+                    None => true,
+                }
+            })
+            .map(|file| file.revision.revision_id)
+            .filter(|id| !parents.contains(id))
+            .collect();
+        if peers.is_empty() {
+            return;
+        }
+        // Headers only narrow the search; every carried link is authenticated below.
+        let mut refs: Vec<RevisionRef> = self
+            .known_links
+            .borrow()
+            .iter()
+            .map(|(id, links)| RevisionRef {
+                revision_id: *id,
+                parent_ids: links.clone(),
+                origin_id: Uuid::nil(),
+            })
+            .collect();
+        for file in &files {
+            if !refs
+                .iter()
+                .any(|item| item.revision_id == file.revision.revision_id)
+            {
+                refs.push(file.revision.clone());
+            }
+        }
+        let universe = revision_universe(&self.data_dir, self.encrypted, &refs);
+        let next = RevisionRef {
+            revision_id: Uuid::nil(),
+            parent_ids: parents.clone(),
+            origin_id: Uuid::nil(),
+        };
+        peers.retain(|id| lazarus_core::is_ancestor(*id, &next, &universe));
+        let mut queue = std::collections::VecDeque::from(parents.clone());
+        let mut seen = HashSet::new();
+        while !peers.is_empty()
+            && let Some(current) = queue.pop_front()
+        {
+            if !seen.insert(current) {
+                continue;
+            }
+            if peers.remove(&current) {
+                parents.push(current);
+                if peers.is_empty() {
+                    break;
+                }
+            }
+            if let Some(links) = self.authenticated_links(current, &files) {
+                queue.extend(links);
+            }
+        }
+    }
+
+    fn authenticated_links(&self, revision_id: Uuid, files: &[OriginFile]) -> Option<Vec<Uuid>> {
+        if let Some(links) = self.known_links.borrow().get(&revision_id) {
+            return Some(links.clone());
+        }
+        let extension = if self.encrypted { "enc" } else { "json" };
+        let history = self
+            .data_dir
+            .join("history")
+            .join(format!("{revision_id}.{extension}"));
+        let candidates = files
+            .iter()
+            .filter(|file| file.revision.revision_id == revision_id)
+            .map(|file| file.path.clone())
+            .chain(std::iter::once(history));
+        for path in candidates {
+            if !path.is_file() {
+                continue;
+            }
+            if let Ok((loaded, mut secrets)) = read_stored(&path, self.password.as_deref()) {
+                for secret in &mut secrets {
+                    secret.secret.zeroize();
+                }
+                if loaded.revision_id == revision_id && loaded.workspace_id == self.workspace_id {
+                    self.known_links
+                        .borrow_mut()
+                        .insert(revision_id, loaded.parent_ids.clone());
+                    return Some(loaded.parent_ids);
+                }
+            }
+        }
+        None
     }
 
     fn conflict_heads(&self) -> Vec<Uuid> {
@@ -1833,6 +1965,81 @@ fn conflict_choice(item: &Candidate) -> ConflictChoice {
         ),
         loaded: item.loaded.clone(),
     }
+}
+
+/// Reads the workspace and causal identity of an origin file, backup or sync conflict.
+fn origin_revision_header(path: &Path, encrypted: bool) -> Option<(Uuid, RevisionRef)> {
+    if encrypted {
+        let text = bounded_read(path, MAX_CONTAINER_BYTES).ok()?;
+        let header = inspect_header(&text).ok()?;
+        Some((
+            Uuid::parse_str(&header.workspace_id).ok()?,
+            RevisionRef {
+                revision_id: Uuid::parse_str(&header.revision_id).ok()?,
+                parent_ids: header
+                    .parent_ids
+                    .iter()
+                    .map(|item| Uuid::parse_str(item).ok())
+                    .collect::<Option<Vec<_>>>()?,
+                origin_id: Uuid::parse_str(&header.origin_id).ok()?,
+            },
+        ))
+    } else {
+        let text = bounded_read(path, MAX_OPEN_CONFIG_BYTES).ok()?;
+        let loaded = decode_config(&text).ok()?;
+        Some((
+            loaded.workspace_id,
+            RevisionRef {
+                revision_id: loaded.revision_id,
+                parent_ids: loaded.parent_ids,
+                origin_id: loaded.origin_id,
+            },
+        ))
+    }
+}
+
+struct OriginFile {
+    path: PathBuf,
+    workspace: Uuid,
+    revision: RevisionRef,
+}
+
+fn origin_revision_files(dir: &Path, encrypted: bool) -> Vec<OriginFile> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let extension = if encrypted { ".enc" } else { ".json" };
+    let mut files = Vec::new();
+    for entry in entries.flatten() {
+        if files.len() >= MAX_SCAN_CANDIDATES {
+            break;
+        }
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !is_scan_candidate_name(&name) || is_atomic_tmp_name(&name) {
+            continue;
+        }
+        let lower = name.to_ascii_lowercase();
+        let base = lower.strip_suffix(".bak").unwrap_or(&lower);
+        let conflict = lower.contains(".sync-conflict-");
+        if !base.ends_with(extension) && !(conflict && lower.contains(extension)) {
+            continue;
+        }
+        if !conflict && base != "config.json" && !name.starts_with("Lazarus-") {
+            continue;
+        }
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        if let Some((workspace, revision)) = origin_revision_header(&path, encrypted) {
+            files.push(OriginFile {
+                path,
+                workspace,
+                revision,
+            });
+        }
+    }
+    files
 }
 
 fn revision_universe(data_dir: &Path, encrypted: bool, files: &[RevisionRef]) -> Vec<RevisionRef> {
@@ -3210,6 +3417,7 @@ mod tests {
             conflict: Vec::new(),
             pending_merge: None,
             resolve_parents: Vec::new(),
+            known_links: std::cell::RefCell::new(HashMap::new()),
             last_catalog: None,
             last_secrets: Vec::new(),
             last_language: None,
@@ -4254,6 +4462,168 @@ mod tests {
             !stray_path.exists(),
             "an unreachable revision is dropped on the next save"
         );
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    fn write_peer(store: &Store, name: &str, parents: &[Uuid]) -> Uuid {
+        let text = encode_config(lazarus_core::SaveRequest {
+            catalog: &catalog_named(name),
+            preferences: PreferencesDto::default(),
+            workspace_id: store.workspace_id,
+            origin_id: Uuid::from_u128(0x3333),
+            origin_name: "PEER",
+            parent_ids: parents,
+            revision_counter: 1,
+            saved_at_unix: 1,
+        })
+        .unwrap();
+        let id = decode_config(&text).unwrap().revision_id;
+        fs::write(store.data_dir.join("Lazarus-PEER-00003333.json"), text).unwrap();
+        id
+    }
+
+    #[test]
+    fn absorbed_peer_stays_absorbed_after_history_pruning() {
+        let (dir, mut store) = temp_store();
+        let peer = write_peer(&store, "Peer", &[]);
+        store.load_catalog().unwrap();
+        assert_eq!(store.revision_id, Some(peer));
+        for index in 0..6 {
+            store
+                .save(
+                    &catalog_named(&format!("Local {index}")),
+                    Language::English,
+                    Theme::Dark,
+                    false,
+                )
+                .unwrap();
+            let head = store.revision_id;
+            let loaded = store.load_catalog().unwrap();
+            assert!(store.conflict.is_empty(), "save {index} caused a conflict");
+            assert_eq!(Some(loaded.revision_id), head);
+            assert!(loaded.parent_ids.contains(&peer));
+            assert!(loaded.parent_ids.len() <= 2);
+        }
+        fs::remove_dir_all(dir.join("history")).unwrap();
+        store.load_catalog().unwrap();
+        assert!(store.conflict.is_empty());
+
+        let newer = write_peer(&store, "Peer again", &[peer]);
+        store.load_catalog().unwrap();
+        assert_eq!(store.conflict.len(), 2, "a real new branch still conflicts");
+        let local = store.revision_id.unwrap();
+        store.choose_conflict(local).unwrap();
+        for index in 0..5 {
+            store
+                .save(
+                    &catalog_named(&format!("After {index}")),
+                    Language::English,
+                    Theme::Dark,
+                    false,
+                )
+                .unwrap();
+            let loaded = store.load_catalog().unwrap();
+            assert!(store.conflict.is_empty());
+            assert!(loaded.parent_ids.contains(&newer));
+            assert!(!loaded.parent_ids.contains(&peer));
+        }
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn legacy_chain_through_history_is_carried_on_the_next_save() {
+        let (dir, mut store) = temp_store();
+        let peer = write_peer(&store, "Peer", &[]);
+        let origin = Uuid::parse_str(&store.local.origin_id).unwrap();
+        let legacy = |parent: Uuid, name: &str| {
+            let text = encode_config(lazarus_core::SaveRequest {
+                catalog: &catalog_named(name),
+                preferences: PreferencesDto::default(),
+                workspace_id: store.workspace_id,
+                origin_id: origin,
+                origin_name: &store.local.origin_name,
+                parent_ids: &[parent],
+                revision_counter: 2,
+                saved_at_unix: 2,
+            })
+            .unwrap();
+            (decode_config(&text).unwrap().revision_id, text)
+        };
+        let (middle, middle_text) = legacy(peer, "Middle");
+        let (head, head_text) = legacy(middle, "Head");
+        fs::create_dir_all(dir.join("history")).unwrap();
+        fs::write(
+            dir.join("history").join(format!("{middle}.json")),
+            middle_text,
+        )
+        .unwrap();
+        fs::write(dir.join("history").join(format!("{head}.json")), &head_text).unwrap();
+        fs::write(origin_config_path(&dir, &store.local), head_text).unwrap();
+        store.load_catalog().unwrap();
+        assert_eq!(store.revision_id, Some(head));
+        store
+            .save(
+                &catalog_named("Next"),
+                Language::English,
+                Theme::Dark,
+                false,
+            )
+            .unwrap();
+        let loaded = store.load_catalog().unwrap();
+        assert!(loaded.parent_ids.contains(&head));
+        assert!(loaded.parent_ids.contains(&peer));
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn encrypted_peer_links_are_carried_only_when_authenticated() {
+        let (dir, mut store) = temp_store();
+        store
+            .enable_encryption("correct-horse", "correct-horse")
+            .unwrap();
+        store
+            .save(&catalog_named("One"), Language::English, Theme::Dark, false)
+            .unwrap();
+        let first = store.revision_id.unwrap();
+        let own = origin_write_path(&dir, &store.local, true);
+        let peer_path = dir.join("Lazarus-PEER-00003333.enc");
+        fs::copy(&own, &peer_path).unwrap();
+        store
+            .save(&catalog_named("Two"), Language::English, Theme::Dark, false)
+            .unwrap();
+        store
+            .save(
+                &catalog_named("Three"),
+                Language::English,
+                Theme::Dark,
+                false,
+            )
+            .unwrap();
+        let head = origin_revision_header(&own, true).unwrap().1;
+        assert!(head.parent_ids.contains(&first));
+
+        // A forged history header must not absorb an unrelated revision.
+        let stray = Uuid::new_v4();
+        let mut forged: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&peer_path).unwrap()).unwrap();
+        forged["revision_id"] = stray.to_string().into();
+        fs::write(
+            dir.join("Lazarus-STRAY-00004444.enc"),
+            serde_json::to_string(&forged).unwrap(),
+        )
+        .unwrap();
+        let second = *head.parent_ids.iter().find(|id| **id != first).unwrap();
+        let history = dir.join("history").join(format!("{second}.enc"));
+        let mut tampered: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&history).unwrap()).unwrap();
+        tampered["parent_ids"] = serde_json::json!([stray.to_string()]);
+        fs::write(&history, serde_json::to_string(&tampered).unwrap()).unwrap();
+        fs::remove_file(backup_path(&own)).unwrap();
+        store.known_links.borrow_mut().remove(&second);
+        let mut parents = vec![head.revision_id];
+        store.carry_absorbed_peers(&mut parents);
+        assert!(parents.contains(&first));
+        assert!(!parents.contains(&stray));
         let _ = fs::remove_dir_all(dir);
     }
 

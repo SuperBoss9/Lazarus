@@ -104,6 +104,7 @@ mod tests {
         let launch = RdpLaunch {
             file_body: "full address:s:192.0.2.10\r\nusername:s:alex\r\n".into(),
             prompt: true,
+            auto_size: false,
         };
         let mut seen = Vec::new();
         launch_rdp_with(&dir, &client, &launch, |program, args| {
@@ -136,6 +137,7 @@ mod tests {
             &RdpLaunch {
                 file_body: "full address:s:192.0.2.10\r\n".into(),
                 prompt: false,
+                auto_size: false,
             },
             |_, _| Ok(()),
         )
