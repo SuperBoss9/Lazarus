@@ -23,6 +23,7 @@ pub struct Browser {
     pub wait_active: bool,
     pub operation_stage: &'static str,
     pub operation_target: String,
+    pub operation_method: String,
     pub connecting_key: String,
     pub operation_connect: bool,
     pub error: String,
@@ -44,6 +45,7 @@ pub struct Browser {
     pub pending_retry_connect: bool,
     selected: Option<ComputerId>,
     presence: std::collections::HashMap<ComputerId, Presence>,
+    network_presence: std::collections::HashMap<NetworkId, (crate::probe::RouterTarget, Presence)>,
 }
 
 pub struct NetworkRow {
@@ -51,6 +53,8 @@ pub struct NetworkRow {
     pub name: String,
     pub count: usize,
     pub selected: bool,
+    pub status: Presence,
+    pub status_label: String,
 }
 
 pub struct ProfileChip {
@@ -182,15 +186,20 @@ impl Browser {
         let mut networks: Vec<_> = self
             .catalog
             .networks()
-            .map(|n| NetworkRow {
-                key: n.id().as_uuid().to_string(),
-                name: n.data().name.clone(),
-                count: self
-                    .catalog
-                    .computers()
-                    .filter(|c| c.data().network == n.id())
-                    .count(),
-                selected: self.section == Section::Network(n.id()),
+            .map(|n| {
+                let (status, status_label) = self.network_status(n.id(), n.data());
+                NetworkRow {
+                    key: n.id().as_uuid().to_string(),
+                    name: n.data().name.clone(),
+                    count: self
+                        .catalog
+                        .computers()
+                        .filter(|c| c.data().network == n.id())
+                        .count(),
+                    selected: self.section == Section::Network(n.id()),
+                    status,
+                    status_label,
+                }
             })
             .collect();
         networks.sort_by_cached_key(|n| (n.name.to_lowercase(), n.key.clone()));
@@ -312,6 +321,41 @@ impl Browser {
 
     pub fn set_presence(&mut self, id: ComputerId, status: Presence) -> bool {
         self.presence.insert(id, status) != Some(status)
+    }
+
+    pub fn set_network_presence(
+        &mut self,
+        id: NetworkId,
+        router: crate::probe::RouterTarget,
+        status: Presence,
+    ) -> bool {
+        let value = (router, status);
+        self.network_presence.insert(id, value.clone()) != Some(value)
+    }
+
+    fn network_status(&self, id: NetworkId, data: &NetworkDraft) -> (Presence, String) {
+        let Some(router) = crate::probe::router_for(data) else {
+            return (
+                Presence::Unknown,
+                self.language
+                    .tr("Add an IPv4 subnet or a remote wake method to check the network router.")
+                    .to_owned(),
+            );
+        };
+        let status = self
+            .network_presence
+            .get(&id)
+            .filter(|(checked, _)| *checked == router)
+            .map_or(Presence::Unknown, |(_, status)| *status);
+        let address = router.address();
+        (
+            status,
+            format!(
+                "{} {address} · {}",
+                self.language.tr("Router"),
+                status.label(self.language)
+            ),
+        )
     }
 
     pub fn wake_enabled(&self, id: ComputerId) -> bool {

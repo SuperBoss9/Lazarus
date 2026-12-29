@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.25 — 29.12.2026
+
+- A network without a Keenetic / Netcraze router is checked by pinging the
+  first address of its IPv4 subnet. IPv6 networks use a remote wake method.
+
+## 0.1.24 — 29.12.2026
+
+- The session log records each wake attempt with the method name, type,
+  destination and result.
+- While connecting, Lazarus tries the next wake method when the computer
+  stays unavailable after a share of the timeout. A wake error is shown when
+  no method could be sent.
+- A cancelled operation no longer interferes with the next one. Short stages
+  are kept in the log, and log messages are translated correctly.
+- Each network in the side panel shows whether its Keenetic / Netcraze router
+  answers.
+
 ## 0.1.23 — 28.12.2026
 
 - Repeated saves on one computer no longer cause a false configuration

@@ -99,6 +99,15 @@ impl Cidr {
             .map(|v| Self(v.trunc()))
             .map_err(|_| DomainError::new(ErrorCode::InvalidCidr, "cidr"))
     }
+    /// The first host address of an IPv4 subnet, such as `192.0.2.1` for `192.0.2.0/24`.
+    pub fn first_ipv4_host(self) -> Option<std::net::Ipv4Addr> {
+        match self.0 {
+            IpNet::V4(net) if (1..=30).contains(&net.prefix_len()) => {
+                Some(std::net::Ipv4Addr::from(u32::from(net.network()) + 1))
+            }
+            _ => None,
+        }
+    }
     pub fn contains(self, ip: IpAddr) -> bool {
         self.0.contains(&ip)
     }

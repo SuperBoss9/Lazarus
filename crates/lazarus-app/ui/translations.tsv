@@ -309,7 +309,13 @@ Wake: 	Разбудить:
 Select a computer before waking.	Сначала выберите компьютер.
 Wake-on-LAN is disabled for this computer.	Wake-on-LAN для этого компьютера выключен.
 A MAC address is required to wake this computer.	Для пробуждения этого компьютера нужен MAC-адрес.
-No enabled local UDP wake method is configured.	Нет включённого локального UDP-способа пробуждения.
+No enabled wake method is configured for this network.	Для этой сети нет включённого способа пробуждения.
+This wake method has no supported command or uses an invalid login.	У этого способа пробуждения нет поддерживаемой команды или указан недопустимый логин.
+Wake command sent	Команда пробуждения отправлена
+Wake method failed	Способ пробуждения не сработал
+No reply yet, trying the next wake method	Ответа пока нет, пробуем следующий способ пробуждения
+Router	Маршрутизатор
+Add an IPv4 subnet or a remote wake method to check the network router.	Добавьте подсеть IPv4 или удалённый способ пробуждения, чтобы проверять маршрутизатор сети.
 No local IPv4 interface is on the wake method subnet. Broadcast is not sent across routed networks.	Нет локального IPv4-интерфейса в подсети способа пробуждения. Broadcast не отправляется через маршрутизируемые сети.
 Could not send the Magic Packet.	Не удалось отправить Magic Packet.
 Magic Packet was sent. This does not confirm that the computer woke.	Magic Packet отправлен. Это не подтверждает, что компьютер включился.

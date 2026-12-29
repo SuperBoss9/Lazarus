@@ -12,6 +12,7 @@ mod launch;
 mod localization;
 mod monitor;
 mod network_editor;
+mod operation;
 mod probe;
 mod profile_editor;
 mod protocols;
@@ -420,6 +421,7 @@ fn install_auto_probe(
     let last_timer = Rc::clone(&last_section);
     let started = Rc::new(Cell::new(false));
     let started_timer = Rc::clone(&started);
+    let last_routers = RefCell::new(Vec::new());
     let ticks = Rc::new(Cell::new(0u32));
     let ticks_timer = Rc::clone(&ticks);
     let timer = slint::Timer::default();
@@ -435,6 +437,9 @@ fn install_auto_probe(
                 let mut changed = false;
                 for (id, presence) in batch.results {
                     changed |= browser.set_presence(id, presence);
+                }
+                for (id, router, presence) in batch.networks {
+                    changed |= browser.set_network_presence(id, router, presence);
                 }
                 if changed {
                     update_browser(&window, &browser);
@@ -459,12 +464,15 @@ fn install_auto_probe(
                     || mode == "startup-network-periodic");
             let due_periodic = (mode == "periodic" || mode == "startup-network-periodic")
                 && ticks_timer.get() >= interval;
-            if due_startup || due_section || due_periodic {
+            let routers = auto_probe::router_targets(&browser_timer.borrow().catalog);
+            let due_router = !routers.is_empty() && *last_routers.borrow() != routers;
+            if due_startup || due_section || due_periodic || due_router {
                 let browser = browser_timer.borrow();
                 let ids = auto_probe::visible_ids(&browser);
-                if ids.is_empty() {
+                if ids.is_empty() && routers.is_empty() {
                     return;
                 }
+                *last_routers.borrow_mut() = routers;
                 started_timer.set(true);
                 *last_timer.borrow_mut() = section;
                 ticks_timer.set(0);
@@ -1604,6 +1612,8 @@ fn update_browser(window: &AppWindow, browser: &Browser) {
                 name: n.name.into(),
                 count: n.count as i32,
                 selected: n.selected,
+                status: n.status.code(),
+                status_label: n.status_label.into(),
             })
             .collect::<Vec<_>>(),
     )));
@@ -1640,7 +1650,12 @@ fn update_browser(window: &AppWindow, browser: &Browser) {
     window.set_error_is_notice(browser::is_notice(&browser.error));
     window.set_error_is_warning(browser::is_warning(&browser.error));
     window.set_wait_active(browser.wait_active);
-    window.set_operation_stage(browser.language.tr(browser.operation_stage).into());
+    let stage = browser.language.tr(browser.operation_stage);
+    window.set_operation_stage(if browser.operation_method.is_empty() {
+        stage.into()
+    } else {
+        format!("{stage} · {}", browser.operation_method).into()
+    });
     window.set_operation_target(browser.operation_target.clone().into());
     window.set_operation_busy(!browser.operation_stage.is_empty());
     window.set_operation_connect(browser.operation_connect);
@@ -2556,7 +2571,7 @@ fn run(language: Language) -> Result<(), slint::PlatformError> {
                 browser.operation_target.clear();
                 browser.connecting_key.clear();
                 browser.operation_connect = false;
-                browser.operation_connect = false;
+                browser.operation_method.clear();
                 browser.error = "Wait cancelled. The client was not started.".into();
                 record_session(
                     &session_log_cancel,
@@ -3281,6 +3296,7 @@ struct ActionResult {
     plan: Option<LaunchPlan>,
     host_key_lines: Vec<String>,
     probe_detail: String,
+    wake_endpoint: Option<(String, u16)>,
 }
 
 #[derive(Clone)]
@@ -3481,8 +3497,21 @@ fn record_session(
     language: Language,
     message: &str,
 ) {
-    let translated = translate_log_message(language, message);
-    log.borrow_mut().record(&translated);
+    record_translated(
+        log,
+        log_window,
+        language,
+        &translate_log_message(language, message),
+    );
+}
+
+fn record_translated(
+    log: &Rc<RefCell<session_log::SessionLog>>,
+    log_window: &slint::Weak<LogWindow>,
+    language: Language,
+    message: &str,
+) {
+    log.borrow_mut().record(message);
     if let Some(window) = log_window.upgrade() {
         refresh_log_window(&window, &log.borrow(), language);
     }
@@ -3491,6 +3520,27 @@ fn record_session(
 fn translate_log_message(language: Language, message: &str) -> String {
     if language == Language::English {
         return message.to_owned();
+    }
+    let whole = language.tr_text(message);
+    if whole != message {
+        return whole;
+    }
+    let parts: Vec<&str> = message.split(" · ").collect();
+    if parts.len() > 1 {
+        // Computer names stay as they are; only the action and the stage are translated.
+        let last = parts.len() - 1;
+        return parts
+            .iter()
+            .enumerate()
+            .map(|(index, part)| {
+                if index == last || (index == 0 && last == 2) {
+                    language.tr_text(part)
+                } else {
+                    (*part).to_owned()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" · ");
     }
     let mut translated = message.to_owned();
     for source in [
@@ -3516,20 +3566,34 @@ fn translate_log_message(language: Language, message: &str) -> String {
         "Select a computer before connecting.",
         "SSH host key saved.",
         "SSH host key saved. Repeat the lookup or wake operation.",
-        "Checking availability",
-        "Checking SSH host key",
-        "Sending Wake-on-LAN",
-        "Waiting for readiness",
-        "Starting client",
-        "Connect directly",
-        "Wake and connect",
-        "Connect",
-        "Check",
-        "Wake",
     ] {
         translated = translated.replace(source, language.tr(source));
     }
     translated
+}
+
+struct WakeFailure {
+    error: wol::WakeError,
+    endpoint: Option<(String, u16)>,
+}
+
+/// Keeps a host key problem, which the user can resolve, over a later failure.
+fn remember_wake_failure(
+    slot: &mut Option<WakeFailure>,
+    method: &lazarus_core::WakeMethod,
+    error: wol::WakeError,
+) {
+    if slot
+        .as_ref()
+        .is_some_and(|failure| failure.error.needs_host_key())
+        && !error.needs_host_key()
+    {
+        return;
+    }
+    *slot = Some(WakeFailure {
+        endpoint: wol::method_endpoint(method),
+        error,
+    });
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -3655,6 +3719,8 @@ fn start_profile_action(
         _ => "Checking availability",
     };
     browser_mut.operation_target = computer_name(&browser_mut, id);
+    browser_mut.operation_method.clear();
+    let target_name = browser_mut.operation_target.clone();
     browser_mut.connecting_key = id.as_uuid().to_string();
     browser_mut.operation_connect = matches!(
         action,
@@ -3676,24 +3742,24 @@ fn start_profile_action(
         .store(true, std::sync::atomic::Ordering::SeqCst);
     let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     *cancel_slot.borrow_mut() = std::sync::Arc::clone(&cancel);
-    if matches!(action, ProfileAction::Connect | ProfileAction::WakeConnect) {
-        browser_mut.wait_active = true;
-    }
+    browser_mut.wait_active = matches!(action, ProfileAction::Connect | ProfileAction::WakeConnect);
     update_browser(&window, &browser_mut);
     drop(browser_mut);
     let cancel_done = std::sync::Arc::clone(&cancel);
     let cancel_current = Rc::clone(cancel_slot);
     let slot = std::sync::Arc::new(std::sync::Mutex::new(None::<ActionResult>));
     let slot_worker = std::sync::Arc::clone(&slot);
-    let stage = std::sync::Arc::new(std::sync::Mutex::new(match action {
-        ProfileAction::Wake => "Sending Wake-on-LAN",
-        ProfileAction::Direct => "Starting client",
-        _ => "Checking availability",
-    }));
-    let stage_worker = std::sync::Arc::clone(&stage);
+    let (events, events_ui) = std::sync::mpsc::channel::<operation::Event>();
     std::thread::spawn(move || {
-        let set_stage = |value: &'static str| {
-            *stage_worker.lock().expect("operation stage") = value;
+        let emit = |event: operation::Event| {
+            // The receiver is gone only when the window is closing.
+            let _ = events.send(event);
+        };
+        let wake_secret = |method: &lazarus_core::WakeMethod| {
+            wake_secrets
+                .iter()
+                .find(|(id, _)| *id == method.id)
+                .map(|(_, secret)| secret.clone())
         };
         let probe = probe::TcpProbe {
             timeout: std::time::Duration::from_secs(1),
@@ -3719,7 +3785,6 @@ fn start_profile_action(
             .unwrap_or(90);
         let result = match action {
             ProfileAction::Check => {
-                set_stage("Checking availability");
                 let (probe_result, detail) = probe.check_detail(&target);
                 *probe_detail.borrow_mut() = detail;
                 let presence = match probe_result {
@@ -3739,72 +3804,94 @@ fn start_profile_action(
                     plan: plan.clone(),
                     host_key_lines: Vec::new(),
                     probe_detail: probe_detail.borrow().clone(),
+                    wake_endpoint: None,
                 }
             }
             ProfileAction::Wake => {
-                set_stage("Sending Wake-on-LAN");
-                if cancel.load(std::sync::atomic::Ordering::SeqCst) {
-                    ActionResult {
-                        id: Some(id),
-                        presence: Some(browser::Presence::Unknown),
-                        error: "Wait cancelled. The client was not started.".into(),
-                        launch: false,
-                        plan: plan.clone(),
-                        host_key_lines: Vec::new(),
-                        probe_detail: String::new(),
-                    }
-                } else {
-                    match wol::wake_computer(
-                    &catalog,
-                    id,
-                    &wol::local_ipv4_interfaces(),
-                    &wol::StdUdpSender,
-                    ssh,
-                    &remote_wake::StdCommandRunner::with_cancel(local_dir.clone(), cancel.clone()),
-                    &|method| {
-                        wake_secrets
-                            .iter()
-                            .find(|(id, _)| *id == method.id)
-                            .map(|(_, secret)| secret.clone())
-                    },
-                ) {
-                    Ok(()) => ActionResult {
-                        id: Some(id),
-                        presence: Some(browser::Presence::Waking),
-                        error:
-                            "Magic Packet was sent. This does not confirm that the computer woke."
-                                .into(),
-                        launch: false,
-                        plan: plan.clone(),
-                        host_key_lines: Vec::new(),
-                        probe_detail: String::new(),
-                    },
-                    Err(error) => ActionResult {
-                        id: Some(id),
-                        presence: Some(browser::Presence::Unknown),
-                        error: error.message(),
-                        launch: false,
-                        plan: plan.clone(),
-                        host_key_lines: Vec::new(),
-                        probe_detail: String::new(),
-                    },
-                }
-                }
-            }
-            ProfileAction::Direct => {
-                set_stage("Starting client");
+                let sent = wol::wake_plan(&catalog, id)
+                    .map_err(|error| WakeFailure {
+                        error,
+                        endpoint: None,
+                    })
+                    .and_then(|wake| {
+                        let interfaces = wol::local_ipv4_interfaces();
+                        let runner = remote_wake::StdCommandRunner::with_cancel(
+                            local_dir.clone(),
+                            cancel.clone(),
+                        );
+                        let mut failure = None;
+                        for method in &wake.methods {
+                            if cancel.load(std::sync::atomic::Ordering::SeqCst) {
+                                break;
+                            }
+                            let label = operation::WakeLabel::new(
+                                method,
+                                wol::method_destination(&wake, method, &interfaces),
+                            );
+                            emit(operation::Event::Sending(label.clone()));
+                            match wol::send_method(
+                                &wake,
+                                method,
+                                &interfaces,
+                                &wol::StdUdpSender,
+                                &ssh,
+                                &runner,
+                                &wake_secret,
+                            ) {
+                                Ok(()) => {
+                                    emit(operation::Event::Sent(label));
+                                    return Ok(());
+                                }
+                                Err(error) => {
+                                    emit(operation::Event::failed(
+                                        label,
+                                        &error,
+                                        wake_secret(method).as_deref(),
+                                    ));
+                                    remember_wake_failure(&mut failure, method, error);
+                                }
+                            }
+                        }
+                        Err(failure.unwrap_or(WakeFailure {
+                            error: wol::WakeError::NoLocalMethod,
+                            endpoint: None,
+                        }))
+                    });
+                let (presence, error, wake_endpoint) = match sent {
+                    Ok(()) => (
+                        browser::Presence::Waking,
+                        "Magic Packet was sent. This does not confirm that the computer woke."
+                            .into(),
+                        None,
+                    ),
+                    Err(failure) => (
+                        browser::Presence::Unknown,
+                        failure.error.message(),
+                        failure.endpoint,
+                    ),
+                };
                 ActionResult {
                     id: Some(id),
-                    presence: None,
-                    error: "".into(),
-                    launch: true,
+                    presence: Some(presence),
+                    error,
+                    launch: false,
                     plan: plan.clone(),
                     host_key_lines: Vec::new(),
                     probe_detail: String::new(),
+                    wake_endpoint,
                 }
             }
+            ProfileAction::Direct => ActionResult {
+                id: Some(id),
+                presence: None,
+                error: "".into(),
+                launch: true,
+                plan: plan.clone(),
+                host_key_lines: Vec::new(),
+                probe_detail: String::new(),
+                wake_endpoint: None,
+            },
             ProfileAction::Connect | ProfileAction::WakeConnect => {
-                set_stage("Checking availability");
                 let (first, detail) = probe.check_detail(&target);
                 *probe_detail.borrow_mut() = detail;
                 if first == probe::ProbeResult::Available || first == probe::ProbeResult::Unknown {
@@ -3823,6 +3910,7 @@ fn start_profile_action(
                         plan: plan.clone(),
                         host_key_lines: Vec::new(),
                         probe_detail: probe_detail.borrow().clone(),
+                        wake_endpoint: None,
                     }
                 } else if cancel.load(std::sync::atomic::Ordering::SeqCst) {
                     ActionResult {
@@ -3833,6 +3921,7 @@ fn start_profile_action(
                         plan: plan.clone(),
                         host_key_lines: Vec::new(),
                         probe_detail: probe_detail.borrow().clone(),
+                        wake_endpoint: None,
                     }
                 } else if matches!(action, ProfileAction::Connect) && !wake_enabled {
                     ActionResult {
@@ -3843,70 +3932,151 @@ fn start_profile_action(
                         plan: plan.clone(),
                         host_key_lines: Vec::new(),
                         probe_detail: probe_detail.borrow().clone(),
+                        wake_endpoint: None,
                     }
                 } else {
-                    set_stage("Sending Wake-on-LAN");
-                    let _ = wol::wake_computer(
-                        &catalog,
-                        id,
-                        &wol::local_ipv4_interfaces(),
-                        &wol::StdUdpSender,
-                        ssh,
-                        &remote_wake::StdCommandRunner::with_cancel(
-                            local_dir.clone(),
-                            cancel.clone(),
-                        ),
-                        &|method| {
-                            wake_secrets
+                    let mut wake_failure: Option<WakeFailure> = None;
+                    let outcome = match wol::wake_plan(&catalog, id) {
+                        Err(error) => {
+                            wake_failure = Some(WakeFailure {
+                                error,
+                                endpoint: None,
+                            });
+                            monitor::WaitOutcome::Unavailable
+                        }
+                        Ok(wake) => {
+                            let interfaces = wol::local_ipv4_interfaces();
+                            let runner = remote_wake::StdCommandRunner::with_cancel(
+                                local_dir.clone(),
+                                cancel.clone(),
+                            );
+                            let labels: Vec<_> = wake
+                                .methods
                                 .iter()
-                                .find(|(id, _)| *id == method.id)
-                                .map(|(_, secret)| secret.clone())
-                        },
-                    );
-                    set_stage("Waiting for readiness");
-                    match monitor::wait_until_ready(
-                        &probe,
-                        &target,
-                        std::time::Duration::from_secs(u64::from(timeout)),
-                        std::time::Duration::from_secs(2),
-                        &cancel,
-                    ) {
-                        monitor::WaitOutcome::Available => ActionResult {
-                            id: Some(id),
-                            presence: Some(browser::Presence::Available),
-                            error: "".into(),
-                            launch: true,
-                            plan: plan.clone(),
-                            host_key_lines: Vec::new(),
-                            probe_detail: probe_detail.borrow().clone(),
-                        },
-                        monitor::WaitOutcome::Cancelled => ActionResult {
+                                .map(|method| {
+                                    operation::WakeLabel::new(
+                                        method,
+                                        wol::method_destination(&wake, method, &interfaces),
+                                    )
+                                })
+                                .collect();
+                            let mut failure = None;
+                            let (outcome, unsent) = monitor::wake_and_wait(
+                                &probe,
+                                &target,
+                                wake.methods.len(),
+                                (
+                                    std::time::Duration::from_secs(u64::from(timeout)),
+                                    std::time::Duration::from_secs(2),
+                                ),
+                                &cancel,
+                                |index| {
+                                    wol::send_method(
+                                        &wake,
+                                        wake.methods[index],
+                                        &interfaces,
+                                        &wol::StdUdpSender,
+                                        &ssh,
+                                        &runner,
+                                        &wake_secret,
+                                    )
+                                },
+                                |step| {
+                                    use monitor::WakeStep;
+                                    use operation::Event;
+                                    emit(match step {
+                                        WakeStep::Sending(index) => {
+                                            Event::Sending(labels[index].clone())
+                                        }
+                                        WakeStep::Sent(index) => Event::Sent(labels[index].clone()),
+                                        WakeStep::Failed(index, error) => {
+                                            let method = wake.methods[index];
+                                            remember_wake_failure(
+                                                &mut failure,
+                                                method,
+                                                error.clone(),
+                                            );
+                                            Event::failed(
+                                                labels[index].clone(),
+                                                error,
+                                                wake_secret(method).as_deref(),
+                                            )
+                                        }
+                                        WakeStep::Waiting(index) => {
+                                            Event::Waiting(labels[index].name.clone())
+                                        }
+                                        WakeStep::NextMethod(index) => {
+                                            Event::NextMethod(labels[index].name.clone())
+                                        }
+                                    });
+                                },
+                            );
+                            if unsent.is_some()
+                                || (outcome == monitor::WaitOutcome::Unavailable
+                                    && failure
+                                        .as_ref()
+                                        .is_some_and(|item| item.error.needs_host_key()))
+                            {
+                                wake_failure = failure;
+                            }
+                            outcome
+                        }
+                    };
+                    if let Some(failure) = wake_failure {
+                        ActionResult {
                             id: Some(id),
                             presence: Some(browser::Presence::Unavailable),
-                            error: "Wait cancelled. The client was not started.".into(),
+                            error: failure.error.message(),
                             launch: false,
                             plan: plan.clone(),
                             host_key_lines: Vec::new(),
                             probe_detail: probe_detail.borrow().clone(),
-                        },
-                        monitor::WaitOutcome::Unknown => ActionResult {
-                            id: Some(id),
-                            presence: Some(browser::Presence::Unknown),
-                            error: "".into(),
-                            launch: true,
-                            plan: plan.clone(),
-                            host_key_lines: Vec::new(),
-                            probe_detail: probe_detail.borrow().clone(),
-                        },
-                        monitor::WaitOutcome::Unavailable => ActionResult {
-                            id: Some(id),
-                            presence: Some(browser::Presence::Unavailable),
-                            error: "The computer did not become ready before the timeout.".into(),
-                            launch: false,
-                            plan: plan.clone(),
-                            host_key_lines: Vec::new(),
-                            probe_detail: probe_detail.borrow().clone(),
-                        },
+                            wake_endpoint: failure.endpoint,
+                        }
+                    } else {
+                        match outcome {
+                            monitor::WaitOutcome::Available => ActionResult {
+                                id: Some(id),
+                                presence: Some(browser::Presence::Available),
+                                error: "".into(),
+                                launch: true,
+                                plan: plan.clone(),
+                                host_key_lines: Vec::new(),
+                                probe_detail: probe_detail.borrow().clone(),
+                                wake_endpoint: None,
+                            },
+                            monitor::WaitOutcome::Cancelled => ActionResult {
+                                id: Some(id),
+                                presence: Some(browser::Presence::Unavailable),
+                                error: "Wait cancelled. The client was not started.".into(),
+                                launch: false,
+                                plan: plan.clone(),
+                                host_key_lines: Vec::new(),
+                                probe_detail: probe_detail.borrow().clone(),
+                                wake_endpoint: None,
+                            },
+                            monitor::WaitOutcome::Unknown => ActionResult {
+                                id: Some(id),
+                                presence: Some(browser::Presence::Unknown),
+                                error: "".into(),
+                                launch: true,
+                                plan: plan.clone(),
+                                host_key_lines: Vec::new(),
+                                probe_detail: probe_detail.borrow().clone(),
+                                wake_endpoint: None,
+                            },
+                            monitor::WaitOutcome::Unavailable => ActionResult {
+                                id: Some(id),
+                                presence: Some(browser::Presence::Unavailable),
+                                error: "The computer did not become ready before the timeout."
+                                    .into(),
+                                launch: false,
+                                plan: plan.clone(),
+                                host_key_lines: Vec::new(),
+                                probe_detail: probe_detail.borrow().clone(),
+                                wake_endpoint: None,
+                            },
+                        }
                     }
                 }
             }
@@ -3917,7 +4087,7 @@ fn start_profile_action(
             && let Some(plan) = result.plan.as_ref()
             && let Some((host, port)) = ssh_plan_target(plan)
         {
-            set_stage("Checking SSH host key");
+            emit(operation::Event::Stage("Checking SSH host key"));
             match ssh_hostkey::inspect_host_key(&local_dir, &host, port) {
                 ssh_hostkey::HostKeyStatus::Trusted => {}
                 ssh_hostkey::HostKeyStatus::Unknown { fingerprint, lines } => {
@@ -3942,61 +4112,80 @@ fn start_profile_action(
     let browser_done = Rc::clone(browser);
     let store_done = Rc::clone(store);
     let slot_ui = std::sync::Arc::clone(&slot);
-    let stage_ui = std::sync::Arc::clone(&stage);
     let session_log_done = Rc::clone(session_log);
     let log_window_done = log_window.clone();
     timer.start(
         slint::TimerMode::Repeated,
         std::time::Duration::from_millis(50),
         move || {
-            if let Some(window) = weak_done.upgrade() {
-                let current = *stage_ui.lock().expect("operation stage");
-                let mut browser = browser_done.borrow_mut();
-                if (browser.wait_active || !browser.operation_stage.is_empty())
-                    && browser.operation_stage != current
-                    && browser.error != "Wait cancelled. The client was not started."
+            // Take the result first so that every event sent before it is drained.
+            let result = slot_ui.lock().expect("action result").take();
+            if result.is_some() {
+                timer_done.stop();
+            }
+            let current = std::sync::Arc::ptr_eq(&cancel_current.borrow(), &cancel_done);
+            let cancelled = cancel_done.load(std::sync::atomic::Ordering::SeqCst);
+            if !current || cancelled {
+                // A cancelled or replaced operation must not touch the current one.
+                if let Some(result) = result
+                    && let Some(window) = weak_done.upgrade()
+                    && let (Some(id), Some(presence)) = (result.id, result.presence)
                 {
-                    browser.operation_stage = current;
-                    record_session(
+                    let mut browser = browser_done.borrow_mut();
+                    if browser.connecting_key != id.as_uuid().to_string() {
+                        browser.set_presence(id, presence);
+                        update_browser(&window, &browser);
+                    }
+                }
+                return;
+            }
+            if let Some(window) = weak_done.upgrade() {
+                let mut browser = browser_done.borrow_mut();
+                let mut changed = false;
+                for event in events_ui.try_iter() {
+                    let language = browser.language;
+                    record_translated(
                         &session_log_done,
                         &log_window_done,
-                        browser.language,
-                        &format!("{} · {}", browser.operation_target, current),
+                        language,
+                        &event.log_line(language, &target_name),
                     );
+                    if let Some((stage, method)) = event.stage() {
+                        browser.operation_stage = stage;
+                        browser.operation_method = method.to_owned();
+                        changed = true;
+                    }
+                }
+                if changed {
                     update_browser(&window, &browser);
                 }
             }
-            let Some(result) = slot_ui.lock().expect("action result").take() else {
+            let Some(result) = result else {
                 return;
             };
-            timer_done.stop();
             if let Some(window) = weak_done.upgrade() {
                 let mut browser = browser_done.borrow_mut();
                 if let (Some(id), Some(presence)) = (result.id, result.presence) {
                     browser.set_presence(id, presence);
                 }
-                if std::sync::Arc::ptr_eq(&cancel_current.borrow(), &cancel_done) {
-                    browser.wait_active = false;
-                }
-                // Cancelling during the first check must not start the client either.
-                let cancelled = cancel_done.load(std::sync::atomic::Ordering::SeqCst);
-                browser.error = if cancelled {
-                    "Wait cancelled. The client was not started.".into()
-                } else {
-                    result.error
-                };
+                browser.wait_active = false;
+                browser.error = result.error;
                 if let Some((_, fingerprint)) = browser.error.split_once("Fingerprint: ") {
                     browser.pending_host_fingerprint = fingerprint.to_owned();
                     browser.pending_host_lines = result.host_key_lines.clone();
                     browser.pending_retry_connect = result.plan.is_some();
-                    remember_pending_ssh_target(&mut browser, result.id);
+                    if let Some((host, port)) = result.wake_endpoint {
+                        browser.pending_dialog_kind = 0;
+                        browser.pending_ssh_host = host;
+                        browser.pending_ssh_port = port;
+                    } else {
+                        remember_pending_ssh_target(&mut browser, result.id);
+                    }
                 }
                 let mut launched = false;
-                if result.launch
-                    && !cancelled
-                    && std::sync::Arc::ptr_eq(&cancel_current.borrow(), &cancel_done)
-                {
+                if result.launch {
                     browser.operation_stage = "Starting client";
+                    browser.operation_method.clear();
                     record_session(
                         &session_log_done,
                         &log_window_done,
@@ -4041,6 +4230,7 @@ fn start_profile_action(
                     );
                 }
                 browser.operation_stage = "";
+                browser.operation_method.clear();
                 browser.operation_target.clear();
                 browser.connecting_key.clear();
                 if launched || browser.pending_host_fingerprint.is_empty() {
@@ -4093,6 +4283,20 @@ mod remediation_08j {
         );
         assert!(save_foreign.contains("Unconfirmed"));
         assert!(!save_foreign.contains("newer configuration"));
+    }
+
+    #[test]
+    fn log_translation_keeps_names_and_translates_each_part_once() {
+        let ru = |message| translate_log_message(Language::Russian, message);
+        assert_eq!(
+            ru("Wake · Check · Sending Wake-on-LAN"),
+            "Разбудить · Check · Отправка Wake-on-LAN"
+        );
+        assert_eq!(ru("node · Starting client"), "node · Запуск клиента");
+        assert_ne!(
+            ru("The computer did not become ready before the timeout."),
+            "The computer did not become ready before the timeout."
+        );
     }
 
     #[test]

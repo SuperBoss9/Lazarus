@@ -44,6 +44,117 @@ impl TcpProbe {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RouterTarget {
+    Tcp { host: String, port: u16 },
+    Ping(std::net::Ipv4Addr),
+}
+
+impl RouterTarget {
+    pub fn address(&self) -> String {
+        match self {
+            Self::Tcp { host, port } => format!("{host}:{port}"),
+            Self::Ping(address) => address.to_string(),
+        }
+    }
+
+    pub fn check(&self, timeout: Duration) -> ProbeResult {
+        match self {
+            Self::Tcp { host, port } => tcp_detail(host, *port, timeout).0,
+            Self::Ping(address) => ping(*address, timeout),
+        }
+    }
+}
+
+/// The Keenetic / Netcraze endpoint of a network, otherwise the first host of
+/// its IPv4 subnet. IPv6 networks use any remote wake method endpoint.
+pub fn router_for(network: &lazarus_core::NetworkDraft) -> Option<RouterTarget> {
+    use lazarus_core::WakeKind;
+    let endpoint = |relay: bool| {
+        let found = || {
+            network
+                .wake_methods
+                .iter()
+                .filter_map(move |method| match &method.kind {
+                    WakeKind::Keenetic { endpoint, .. } => Some((method.enabled, endpoint)),
+                    WakeKind::LinuxSshRelay { endpoint, .. } if relay => {
+                        Some((method.enabled, endpoint))
+                    }
+                    _ => None,
+                })
+        };
+        let (_, endpoint) = found()
+            .find(|(enabled, _)| *enabled)
+            .or_else(|| found().next())?;
+        Some(RouterTarget::Tcp {
+            host: endpoint.host.as_str().to_owned(),
+            port: endpoint.port.get(),
+        })
+    };
+    endpoint(false)
+        .or_else(|| {
+            network
+                .subnets
+                .iter()
+                .find_map(|subnet| subnet.first_ipv4_host())
+                .map(RouterTarget::Ping)
+        })
+        .or_else(|| endpoint(true))
+}
+
+#[cfg(windows)]
+fn ping(address: std::net::Ipv4Addr, timeout: Duration) -> ProbeResult {
+    use std::ffi::c_void;
+    #[link(name = "iphlpapi")]
+    unsafe extern "system" {
+        fn IcmpCreateFile() -> *mut c_void;
+        fn IcmpCloseHandle(handle: *mut c_void) -> i32;
+        fn IcmpSendEcho(
+            handle: *mut c_void,
+            destination: u32,
+            request: *const c_void,
+            request_size: u16,
+            options: *const c_void,
+            reply: *mut c_void,
+            reply_size: u32,
+            timeout: u32,
+        ) -> u32;
+    }
+    let payload = [0u8; 8];
+    // Room for ICMP_ECHO_REPLY, the payload and an ICMP error.
+    let mut reply = [0u64; 16];
+    // SAFETY: the handle is checked before use and closed once. Both buffers
+    // live for the whole call and their sizes are passed unchanged.
+    unsafe {
+        let handle = IcmpCreateFile();
+        if handle.is_null() || handle as isize == -1 {
+            return ProbeResult::Unknown;
+        }
+        let count = IcmpSendEcho(
+            handle,
+            u32::from_ne_bytes(address.octets()),
+            payload.as_ptr().cast(),
+            payload.len() as u16,
+            std::ptr::null(),
+            reply.as_mut_ptr().cast(),
+            std::mem::size_of_val(&reply) as u32,
+            u32::try_from(timeout.as_millis()).unwrap_or(u32::MAX),
+        );
+        IcmpCloseHandle(handle);
+        let status = *reply.as_ptr().cast::<u32>().add(1);
+        if count > 0 && status == 0 {
+            ProbeResult::Available
+        } else {
+            ProbeResult::Unavailable
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn ping(_address: std::net::Ipv4Addr, _timeout: Duration) -> ProbeResult {
+    ProbeResult::Unknown
+}
+
 pub fn target_for(catalog: &Catalog, computer: ComputerId) -> Result<ProbeTarget, &'static str> {
     let profile = catalog
         .default_profile(computer)
@@ -156,6 +267,41 @@ fn describe_io_error(error: &std::io::Error) -> String {
 mod tests {
     use super::*;
     use std::net::TcpListener;
+
+    #[cfg(windows)]
+    #[test]
+    fn ping_reaches_the_loopback_address() {
+        let target = RouterTarget::Ping(std::net::Ipv4Addr::LOCALHOST);
+        assert_eq!(target.check(Duration::from_secs(1)), ProbeResult::Available);
+    }
+
+    #[test]
+    fn router_falls_back_to_the_subnet_gateway_and_ipv6_uses_wake_methods() {
+        use lazarus_core::{Cidr, Endpoint, Host, NetworkDraft, Port, WakeKind, WakeMethod};
+        let mut network = NetworkDraft {
+            name: "Lab".into(),
+            subnets: vec![
+                Cidr::parse("2001:db8::/64").unwrap(),
+                Cidr::parse("192.0.2.0/24").unwrap(),
+            ],
+            ..Default::default()
+        };
+        network.wake_methods.push(WakeMethod::new(
+            "Relay",
+            WakeKind::linux_relay(Endpoint {
+                host: Host::parse("relay.example").unwrap(),
+                port: Port::new(22).unwrap(),
+            }),
+        ));
+        assert_eq!(
+            router_for(&network),
+            Some(RouterTarget::Ping("192.0.2.1".parse().unwrap()))
+        );
+        network.subnets.pop();
+        assert_eq!(router_for(&network).unwrap().address(), "relay.example:22");
+        network.wake_methods.clear();
+        assert_eq!(router_for(&network), None);
+    }
 
     #[test]
     fn tcp_probe_uses_a_local_listener_and_does_not_treat_silence_as_power_off() {

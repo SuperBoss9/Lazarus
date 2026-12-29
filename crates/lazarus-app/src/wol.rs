@@ -17,6 +17,7 @@ pub enum WakeError {
     NoLocalInterface,
     NoTargetIpv4,
     AmbiguousInterface,
+    UnsupportedMethod,
     RelayInterfaces(String),
     Send(String),
 }
@@ -27,7 +28,7 @@ impl WakeError {
             Self::NoComputer => "Select a computer before waking.".into(),
             Self::WakeDisabled => "Wake-on-LAN is disabled for this computer.".into(),
             Self::MissingMac => "A MAC address is required to wake this computer.".into(),
-            Self::NoLocalMethod => "No enabled local UDP wake method is configured.".into(),
+            Self::NoLocalMethod => "No enabled wake method is configured for this network.".into(),
             Self::NoLocalInterface => {
                 "No local IPv4 interface is on the wake method subnet. Broadcast is not sent across routed networks.".into()
             }
@@ -36,6 +37,9 @@ impl WakeError {
             }
             Self::AmbiguousInterface => {
                 "Several network interfaces match the target. Set a manual broadcast instead of sending to every network.".into()
+            }
+            Self::UnsupportedMethod => {
+                "This wake method has no supported command or uses an invalid login.".into()
             }
             Self::RelayInterfaces(error) if error.contains("host key") => error,
             Self::RelayInterfaces(_) => {
@@ -69,13 +73,11 @@ impl UdpSender for StdUdpSender {
     }
 }
 
-fn send_local_method(
-    mac: lazarus_core::MacAddress,
+fn local_route(
     method: &lazarus_core::WakeMethod,
     target: Option<Ipv4Addr>,
     interfaces: &[Ipv4Subnet],
-    sender: &dyn UdpSender,
-) -> Result<(), WakeError> {
+) -> Result<(Ipv4Addr, SocketAddrV4), WakeError> {
     let WakeKind::LocalUdp { broadcast, port } = method.kind else {
         return Err(WakeError::NoLocalMethod);
     };
@@ -89,9 +91,19 @@ fn send_local_method(
             (chosen.broadcast, chosen.address)
         }
     };
-    let packet = magic_packet(mac);
+    Ok((bind, SocketAddrV4::new(dest, port.get())))
+}
+
+fn send_local_method(
+    mac: lazarus_core::MacAddress,
+    method: &lazarus_core::WakeMethod,
+    target: Option<Ipv4Addr>,
+    interfaces: &[Ipv4Subnet],
+    sender: &dyn UdpSender,
+) -> Result<(), WakeError> {
+    let (bind, dest) = local_route(method, target, interfaces)?;
     sender
-        .send(&packet, SocketAddrV4::new(dest, port.get()), bind)
+        .send(&magic_packet(mac), dest, bind)
         .map_err(WakeError::Send)
 }
 
@@ -120,15 +132,41 @@ pub fn computer_ipv4(catalog: &Catalog, computer: ComputerId) -> Option<Ipv4Addr
         .and_then(|item| item.host.as_str().parse().ok())
 }
 
-pub fn wake_computer(
-    catalog: &Catalog,
-    computer: ComputerId,
-    interfaces: &[Ipv4Subnet],
-    sender: &dyn UdpSender,
-    ssh: std::path::PathBuf,
-    runner: &dyn crate::remote_wake::CommandRunner,
-    password_for: &dyn Fn(&lazarus_core::WakeMethod) -> Option<String>,
-) -> Result<(), WakeError> {
+impl WakeError {
+    /// The underlying cause hidden behind the generic message, bounded for the log.
+    pub fn hidden_detail(&self) -> Option<String> {
+        match self {
+            Self::Send(detail) | Self::RelayInterfaces(detail)
+                if !detail.trim().is_empty() && *detail != self.clone().message() =>
+            {
+                Some(
+                    detail
+                        .split_whitespace()
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                        .chars()
+                        .take(160)
+                        .collect(),
+                )
+            }
+            _ => None,
+        }
+    }
+
+    pub fn needs_host_key(&self) -> bool {
+        matches!(self, Self::Send(detail) | Self::RelayInterfaces(detail)
+            if detail.contains("Fingerprint: "))
+    }
+}
+
+/// Wake methods of one computer in priority order.
+pub struct WakePlan<'a> {
+    mac: lazarus_core::MacAddress,
+    target: Option<Ipv4Addr>,
+    pub methods: Vec<&'a lazarus_core::WakeMethod>,
+}
+
+pub fn wake_plan(catalog: &Catalog, computer: ComputerId) -> Result<WakePlan<'_>, WakeError> {
     let computer = catalog
         .computer(computer)
         .map_err(|_| WakeError::NoComputer)?;
@@ -140,62 +178,133 @@ pub fn wake_computer(
     let network = catalog
         .network(computer.data().network)
         .map_err(|_| WakeError::NoLocalMethod)?;
-    let mut last = WakeError::NoLocalMethod;
-    let mut attempted = false;
-    for method in network
+    let methods: Vec<_> = network
         .data()
         .wake_methods
         .iter()
         .filter(|method| method.enabled)
-    {
-        if runner.cancelled() {
-            return Err(WakeError::Send("wake cancelled".into()));
-        }
-        match &method.kind {
-            WakeKind::LocalUdp { .. } => {
-                attempted = true;
-                match send_local_method(mac, method, target, interfaces, sender) {
-                    Ok(()) => return Ok(()),
-                    Err(error) => last = error,
-                }
-            }
-            WakeKind::Keenetic { .. } => {
-                if let Some(command) = crate::remote_wake::remote_from_kind(
-                    ssh.clone(),
-                    &method.kind,
-                    &method.login,
-                    mac,
-                ) {
-                    attempted = true;
-                    let password = password_for(method);
-                    match runner.run_secret(&command, password.as_deref()) {
-                        Ok(_) => return Ok(()),
-                        Err(error) => last = WakeError::Send(error),
-                    }
-                }
-            }
-            WakeKind::LinuxSshRelay { .. } => {
-                attempted = true;
-                let password = password_for(method);
-                match crate::remote_wake::linux_relay_wake(
-                    ssh.clone(),
-                    method,
-                    mac,
-                    target,
-                    runner,
-                    password.as_deref(),
-                ) {
-                    Ok(()) => return Ok(()),
-                    Err(error) => last = error,
-                }
-            }
+        .collect();
+    if methods.is_empty() {
+        return Err(WakeError::NoLocalMethod);
+    }
+    Ok(WakePlan {
+        mac,
+        target,
+        methods,
+    })
+}
+
+pub fn method_kind(method: &lazarus_core::WakeMethod) -> &'static str {
+    match method.kind {
+        WakeKind::LocalUdp { .. } => "Local UDP Magic Packet",
+        WakeKind::Keenetic { .. } => "Keenetic / Netcraze",
+        WakeKind::LinuxSshRelay { .. } => "Linux SSH relay",
+    }
+}
+
+pub fn method_endpoint(method: &lazarus_core::WakeMethod) -> Option<(String, u16)> {
+    match &method.kind {
+        WakeKind::LocalUdp { .. } => None,
+        WakeKind::Keenetic { endpoint, .. } | WakeKind::LinuxSshRelay { endpoint, .. } => {
+            Some((endpoint.host.as_str().to_owned(), endpoint.port.get()))
         }
     }
-    if attempted {
-        Err(last)
-    } else {
-        Err(WakeError::NoLocalMethod)
+}
+
+/// Where a wake method sends its command, for the session log.
+pub fn method_destination(
+    plan: &WakePlan<'_>,
+    method: &lazarus_core::WakeMethod,
+    interfaces: &[Ipv4Subnet],
+) -> String {
+    match &method.kind {
+        WakeKind::LocalUdp { broadcast, port } => {
+            match local_route(method, plan.target, interfaces) {
+                Ok((bind, dest)) => format!("{bind} → {dest}"),
+                Err(_) => match broadcast {
+                    BroadcastTarget::Manual(address) => format!("{address}:{}", port.get()),
+                    BroadcastTarget::Auto => format!("UDP {}", port.get()),
+                },
+            }
+        }
+        WakeKind::Keenetic { endpoint, .. } | WakeKind::LinuxSshRelay { endpoint, .. } => {
+            format!("{}:{}", endpoint.host.as_str(), endpoint.port.get())
+        }
     }
+}
+
+/// Sends one wake method.
+pub fn send_method(
+    plan: &WakePlan<'_>,
+    method: &lazarus_core::WakeMethod,
+    interfaces: &[Ipv4Subnet],
+    sender: &dyn UdpSender,
+    ssh: &std::path::Path,
+    runner: &dyn crate::remote_wake::CommandRunner,
+    password_for: &dyn Fn(&lazarus_core::WakeMethod) -> Option<String>,
+) -> Result<(), WakeError> {
+    if runner.cancelled() {
+        return Err(WakeError::Send("wake cancelled".into()));
+    }
+    match &method.kind {
+        WakeKind::LocalUdp { .. } => {
+            send_local_method(plan.mac, method, plan.target, interfaces, sender)
+        }
+        WakeKind::Keenetic { .. } => {
+            let command = crate::remote_wake::remote_from_kind(
+                ssh.to_path_buf(),
+                &method.kind,
+                &method.login,
+                plan.mac,
+            )
+            .ok_or(WakeError::UnsupportedMethod)?;
+            let password = password_for(method);
+            runner
+                .run_secret(&command, password.as_deref())
+                .map(|_| ())
+                .map_err(WakeError::Send)
+        }
+        WakeKind::LinuxSshRelay { .. } => {
+            let password = password_for(method);
+            crate::remote_wake::linux_relay_wake(
+                ssh.to_path_buf(),
+                method,
+                plan.mac,
+                plan.target,
+                runner,
+                password.as_deref(),
+            )
+        }
+    }
+}
+
+#[cfg(test)]
+fn wake_computer(
+    catalog: &Catalog,
+    computer: ComputerId,
+    interfaces: &[Ipv4Subnet],
+    sender: &dyn UdpSender,
+    ssh: std::path::PathBuf,
+    runner: &dyn crate::remote_wake::CommandRunner,
+    password_for: &dyn Fn(&lazarus_core::WakeMethod) -> Option<String>,
+) -> Result<(), WakeError> {
+    let plan = wake_plan(catalog, computer)?;
+    let mut last = WakeError::NoLocalMethod;
+    for method in &plan.methods {
+        match send_method(
+            &plan,
+            method,
+            interfaces,
+            sender,
+            &ssh,
+            runner,
+            password_for,
+        ) {
+            Ok(()) => return Ok(()),
+            Err(error) => last = error,
+        }
+    }
+    Err(last)
 }
 
 pub fn local_bind_for(broadcast: Ipv4Addr, interfaces: &[Ipv4Subnet]) -> Option<Ipv4Addr> {

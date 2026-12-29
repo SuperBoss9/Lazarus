@@ -183,10 +183,33 @@ export component ProfileLaunchButton inherits Rectangle {
     Tooltip { text: @markdown("\{root.label}"); }
 }
 
+export component PresenceIndicator inherits Rectangle {
+    in property <int> status;
+    in property <string> label;
+    width: 10px;
+    min-height: 10px;
+    background: transparent;
+    Rectangle {
+    y: (parent.height - self.height) / 2;
+    width: 10px; height: 10px; border-radius: 5px;
+    background: root.status == 1 ? (AppTheme.dark ? #34d399 : #087e52)
+        : root.status == 2 ? (AppTheme.dark ? #fb7185 : #c62b42)
+        : root.status == 3 ? (AppTheme.dark ? #fbbf24 : #bd8900)
+        : root.status == 4 ? (AppTheme.dark ? #7dd3fc : #007da8)
+        : (AppTheme.dark ? #94a3b8 : #65758b);
+    }
+    accessible-role: text;
+    accessible-label: label;
+    Tooltip { text: @markdown("\{root.label}"); }
+}
+
 export component NavRow inherits Rectangle {
     in property <string> label;
     in property <string> accessible-name;
     in property <bool> selected: false;
+    in property <bool> show-status: false;
+    in property <int> status;
+    in property <string> status-label;
     callback clicked();
     height: 32px;
     border-radius: 6px;
@@ -206,11 +229,17 @@ export component NavRow inherits Rectangle {
         }
     }
     Text {
-        x: 10px; width: parent.width - 20px; height: 100%;
+        x: 10px; width: parent.width - (root.show-status ? 38px : 20px); height: 100%;
         text: root.label; color: root.selected ? AppTheme.accent : AppTheme.ink;
         font-weight: root.selected ? 600 : 400;
         vertical-alignment: center; overflow: elide;
         accessible-role: none;
+    }
+    if root.show-status: PresenceIndicator {
+        x: parent.width - 20px;
+        height: parent.height;
+        status: root.status;
+        label: root.status-label;
     }
 }
 
@@ -243,24 +272,4 @@ export component MenuAction inherits Rectangle {
         vertical-alignment: center;
         accessible-role: none;
     }
-}
-
-export component PresenceIndicator inherits Rectangle {
-    in property <int> status;
-    in property <string> label;
-    width: 10px;
-    min-height: 10px;
-    background: transparent;
-    Rectangle {
-    y: (parent.height - self.height) / 2;
-    width: 10px; height: 10px; border-radius: 5px;
-    background: root.status == 1 ? (AppTheme.dark ? #34d399 : #087e52)
-        : root.status == 2 ? (AppTheme.dark ? #fb7185 : #c62b42)
-        : root.status == 3 ? (AppTheme.dark ? #fbbf24 : #bd8900)
-        : root.status == 4 ? (AppTheme.dark ? #7dd3fc : #007da8)
-        : (AppTheme.dark ? #94a3b8 : #65758b);
-    }
-    accessible-role: text;
-    accessible-label: label;
-    Tooltip { text: @markdown("\{root.label}"); }
 }

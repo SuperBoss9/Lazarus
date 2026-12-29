@@ -5,7 +5,7 @@ export struct ComputerItem {
     addresses: string, profile: string, profiles: [ProfileLaunchItem], favorite: bool, selected: bool,
     status: int, status-text: string, wake: string,
 }
-export struct NetworkItem { key: string, name: string, count: int, selected: bool }
+export struct NetworkItem { key: string, name: string, count: int, selected: bool, status: int, status-label: string }
 export struct AddressItem { key: string, host: string, purpose: int, label: string, usage: string }
 export struct AccountItem { key: string, label: string, username: string, domain: string, source: int, usage: string, password: string, reveal: bool, has-secret: bool }
 export struct ProfileItem { key: string, name: string, protocol: string, is-default: bool }

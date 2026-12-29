@@ -100,7 +100,10 @@ export component NavPanel inherits Rectangle {
                     NavRow {
                         horizontal-stretch: 1;
                         label: network.name + " (" + network.count + ")";
-                        accessible-name: network.name + " (" + network.count + ")";
+                        accessible-name: network.name + " (" + network.count + "), " + network.status-label;
+                        show-status: true;
+                        status: network.status;
+                        status-label: network.status-label;
                         selected: network.selected && !root.overlay-visible;
                         clicked => { root.choose-network(network.key); root.show-computers(); }
                     }

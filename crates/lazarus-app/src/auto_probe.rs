@@ -1,9 +1,9 @@
 //! Background availability checks. A failed probe is not proof that a computer is off.
 use crate::{
     browser::{Browser, Presence},
-    probe::{Probe, ProbeResult, TcpProbe},
+    probe::{Probe, ProbeResult, ProbeTarget, RouterTarget, TcpProbe, router_for},
 };
-use lazarus_core::ComputerId;
+use lazarus_core::{ComputerId, NetworkId};
 use std::{
     sync::{
         Arc, Mutex,
@@ -13,10 +13,20 @@ use std::{
 };
 
 const PROBE_WORKERS: usize = 8;
+const PROBE_TIMEOUT: Duration = Duration::from_millis(800);
 
 pub struct ProbeBatch {
     pub generation: u64,
     pub results: Vec<(ComputerId, Presence)>,
+    pub networks: Vec<(NetworkId, RouterTarget, Presence)>,
+}
+
+pub fn router_targets(catalog: &lazarus_core::Catalog) -> Vec<(NetworkId, RouterTarget)> {
+    catalog
+        .networks()
+        .filter_map(|network| router_for(network.data()).map(|target| (network.id(), target)))
+        .take(64)
+        .collect()
 }
 
 pub fn next_generation(counter: &AtomicU64) -> u64 {
@@ -50,21 +60,51 @@ pub fn spawn_checks(
                 }
             });
         }
+        let routers = router_targets(&catalog);
+        let mut networks = Vec::with_capacity(routers.len());
+        for chunk in routers.chunks(PROBE_WORKERS) {
+            std::thread::scope(|scope| {
+                let handles: Vec<_> = chunk
+                    .iter()
+                    .cloned()
+                    .map(|(id, target)| {
+                        scope.spawn(move || {
+                            let presence = presence_of(target.check(PROBE_TIMEOUT));
+                            (id, target, presence)
+                        })
+                    })
+                    .collect();
+                for handle in handles {
+                    if let Ok(item) = handle.join() {
+                        networks.push(item);
+                    }
+                }
+            });
+        }
         *slot.lock().expect("probe batch") = Some(ProbeBatch {
             generation,
             results,
+            networks,
         });
         in_flight.store(false, Ordering::SeqCst);
     });
 }
 
 fn probe_one(catalog: &lazarus_core::Catalog, id: ComputerId) -> Presence {
-    let probe = TcpProbe {
-        timeout: Duration::from_millis(800),
-    };
-    let target =
-        crate::probe::target_for(catalog, id).unwrap_or(crate::probe::ProbeTarget::Unknown);
-    match probe.check(&target) {
+    probe_target(&crate::probe::target_for(catalog, id).unwrap_or(ProbeTarget::Unknown))
+}
+
+fn probe_target(target: &ProbeTarget) -> Presence {
+    presence_of(
+        TcpProbe {
+            timeout: PROBE_TIMEOUT,
+        }
+        .check(target),
+    )
+}
+
+fn presence_of(result: ProbeResult) -> Presence {
+    match result {
         ProbeResult::Available => Presence::Available,
         ProbeResult::Unavailable => Presence::Unavailable,
         ProbeResult::Unknown => Presence::Unknown,
@@ -92,5 +132,56 @@ mod tests {
         browser.navigate(crate::browser::Section::Favorites);
         let favorites = visible_ids(&browser);
         assert!(favorites.len() <= all.len());
+    }
+
+    #[test]
+    fn network_status_follows_its_router() {
+        use lazarus_core::{Endpoint, Host, Port, RouterTransport, WakeKind, WakeMethod};
+        let mut browser = Browser::with_sample_catalog();
+        assert!(
+            router_targets(&browser.catalog)
+                .iter()
+                .all(|(_, target)| matches!(target, RouterTarget::Ping(_)))
+        );
+        assert!(
+            browser
+                .networks()
+                .iter()
+                .all(|row| row.status == Presence::Unknown)
+        );
+        let network = browser.catalog.networks().next().unwrap();
+        let id = network.id();
+        let mut data = network.data().clone();
+        let router = |host: &str| WakeKind::Keenetic {
+            endpoint: Endpoint {
+                host: Host::parse(host).unwrap(),
+                port: Port::new(22).unwrap(),
+            },
+            transport: RouterTransport::Ssh,
+        };
+        data.wake_methods
+            .push(WakeMethod::new("Router", router("router.example")));
+        browser.catalog.update_network(id, data.clone()).unwrap();
+        let (_, target) = router_targets(&browser.catalog)
+            .into_iter()
+            .find(|(network, _)| *network == id)
+            .unwrap();
+        assert!(browser.set_network_presence(id, target, Presence::Available));
+        let key = id.as_uuid().to_string();
+        let row = browser
+            .networks()
+            .into_iter()
+            .find(|row| row.key == key)
+            .unwrap();
+        assert_eq!(row.status, Presence::Available);
+        assert!(row.status_label.contains("router.example:22"));
+        data.wake_methods.last_mut().unwrap().kind = router("other.example");
+        browser.catalog.update_network(id, data).unwrap();
+        let row = browser
+            .networks()
+            .into_iter()
+            .find(|row| row.key == key)
+            .unwrap();
+        assert_eq!(row.status, Presence::Unknown);
     }
 }
